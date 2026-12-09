@@ -120,6 +120,7 @@ button,input{font:inherit;color:inherit}
 }
 tr[data-seg]{cursor:pointer}
 .toast{position:absolute;z-index:900;left:50%;top:62px;transform:translateX(-50%);background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:8px 14px;border-radius:8px;box-shadow:0 4px 14px rgb(0 0 0/.2);font-size:14px;max-width:calc(100% - 32px)}
+.tools.tr2 ~ .toast{top:106px}   /* below a two-row toolbar */
 
 /* ---------- map overlays (fixed colours: they sit on imagery in both themes) ---------- */
 .mode-draw.leaflet-container,.mode-draw .leaflet-interactive{cursor:crosshair!important}
@@ -163,13 +164,14 @@ tr[data-seg]{cursor:pointer}
 .btn.danger{color:var(--danger)}
 .btn.confirm{background:var(--ink);border-color:var(--ink);color:var(--panel)}
 
-.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+.sum{display:grid;grid-template-columns:repeat(4,auto);gap:0}   /* columns sized to their numbers */
 .sum div{padding:2px 10px;border-left:1px solid var(--line)}
 .sum div:first-child{padding-left:0;border-left:0}
 .sumnote{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
 .k{display:block;font:600 11.5px var(--f-head);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .v{display:block;font:500 16px/1.3 var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .v small{font-size:12px;color:var(--muted)}
+.sum.two{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:8px}.sum.two div:nth-child(3){padding-left:0;border-left:0}   /* large numbers */
 @media (max-width:400px){.sum{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:8px}.sum div:nth-child(3){padding-left:0;border-left:0}}
 
 .settings{display:grid;gap:10px}
@@ -199,7 +201,8 @@ h2{margin:0;font:700 16px var(--f-head);text-transform:uppercase;letter-spacing:
 .empty{color:var(--muted);font-size:14px;margin:4px 0 10px}
 .card{border:1px solid var(--line);border-radius:10px;margin-top:8px;background:var(--panel)}
 .card.sel{border-color:var(--mid);background:var(--soft)}
-.card-h{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer}
+.card-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;cursor:pointer}
+#list.tight .card-h .meta{order:9;flex-basis:100%;margin:-8px 0 0;padding-left:42px}
 .sw{width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer;flex:none}
 .sw::-webkit-color-swatch-wrapper{padding:2px}.sw::-webkit-color-swatch{border:0;border-radius:4px}
 .nm{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid transparent;border-radius:6px;background:transparent;font:600 16px var(--f-head);letter-spacing:.01em}
@@ -221,8 +224,9 @@ h2{margin:0;font:700 16px var(--f-head);text-transform:uppercase;letter-spacing:
 .warn{margin:-2px 10px 8px;padding:5px 8px;border-left:3px solid var(--ink);background:var(--soft);font-size:13px;font-weight:600}
 .nest{margin:0;font-size:13px;color:var(--muted)}
 .card-b{padding:0 10px 12px;display:grid;gap:10px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.stats b{display:block;font:500 15px var(--f-mono);font-variant-numeric:tabular-nums}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stats > div{flex:1 1 0;min-width:max-content}
+.stats b{display:block;font:500 15px var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 h3{margin:4px 0 0;font:700 13px var(--f-head);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
 h3 span{text-transform:none;letter-spacing:0;font:500 12px var(--f-mono)}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
@@ -252,23 +256,32 @@ Please enable JavaScript to use it.</p></noscript>
     <div id="map" aria-label="Map"></div>
     <div class="tools" id="tools">
       <div class="trow">
-        <div class="tgroup" role="group" aria-label="Draw and edit">
+        <div class="tgroup" role="group" aria-label="Draw, edit and merge">
           <button class="tool" id="bDraw" aria-pressed="false" title="Draw a paddock (D)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18 7 6l11 2 1 10z"/></svg>
                 <span>Draw</span><kbd>D</kbd></button>
           <button class="tool" id="bEdit" aria-pressed="false" title="Move, add and delete corners (E)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h6M18 9v6M15 18H9M6 15V9"/><rect x="4.5" y="4.5" width="3" height="3"/><rect x="16.5" y="4.5" width="3" height="3"/><rect x="16.5" y="16.5" width="3" height="3"/><rect x="4.5" y="16.5" width="3" height="3"/></svg>
                 <span>Edit</span><kbd>E</kbd></button>
+          <button class="tool" id="bMerge" aria-pressed="false" title="Merge two paddocks into one (J)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="1"/><path d="M12 7.5v1.5M12 11.25v1.5M12 15v1.5"/></svg>
+                <span>Merge</span><kbd>J</kbd></button>
         </div>
         <div class="tgroup" role="group" aria-label="Measure">
           <button class="tool" id="bMeasure" aria-pressed="false" title="Measure a distance or area (M)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="6" rx="1"/><path d="M7 9v2.5M11 9v1.5M15 9v2.5"/></svg>
                 <span>Measure</span><kbd>M</kbd></button>
         </div>
-        <div class="tgroup" role="group" aria-label="Straighten and match length">
-          <button class="tool" id="bStraight" aria-pressed="false" title="Give fences the same bearing as a reference fence (S)">
+        <div class="tgroup" role="group" aria-label="Fence angles and lengths">
+          <button class="tool" id="bParallel" aria-pressed="false" title="Make fences parallel to a reference fence (P)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10 20 6M4 18l16-4"/></svg>
-                <span>Straighten</span><kbd>S</kbd></button>
+                <span>Parallel</span><kbd>P</kbd></button>
+          <button class="tool" id="bPerp" aria-pressed="false" title="Make fences perpendicular to a reference fence (T)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16M12 19V5"/><path d="M12 15h4v4"/></svg>
+                <span>Perpendicular</span><kbd>T</kbd></button>
+          <button class="tool" id="bSquare" aria-pressed="false" title="Make a corner exactly 90° (Q)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v14h14"/><path d="M6 13h5v5"/><circle cx="6" cy="18" r="1.6" fill="currentColor" stroke="none"/></svg>
+                <span>Square corner</span><kbd>Q</kbd></button>
           <button class="tool" id="bMatch" aria-pressed="false" title="Give fences the same length as a reference fence (L)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14M5 16h14M5 6.5v3M19 6.5v3M5 14.5v3M19 14.5v3"/></svg>
                 <span>Match length</span><kbd>L</kbd></button>
@@ -420,8 +433,11 @@ Please enable JavaScript to use it.</p></noscript>
     <section class="notes">
       <p><kbd>D</kbd> draw · click to place corners · click the first corner, double-click or <kbd>Enter</kbd> to close · <kbd>Backspace</kbd> removes the last corner · <kbd>Esc</kbd> stops.</p>
       <p><kbd>M</kbd> measure · click points to measure a distance; click the first point to close it and get an area · double-click or <kbd>Enter</kbd> ends a line · <b>Elevation</b> shows the ground profile along it.</p>
-      <p>Lock a paddock with the padlock on its card: its corners can't be moved or deleted, and it can't be deleted or cleared until unlocked. Names and colours stay editable. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo.</p>
-      <p><kbd>S</kbd> straighten · click a fence to use as the reference, then click other fences to give them the same bearing (or the exact opposite). The end nearer the reference stays put and the other corner moves the shortest distance onto the new line.</p>
+      <p>Lock a paddock with the padlock on its card: its corners can't be moved or deleted, and it can't be deleted, merged or cleared until unlocked. Names and colours stay editable. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo.</p>
+      <p><kbd>P</kbd> parallel · click a fence to use as the reference, then click other fences to give them the same bearing (or the exact opposite). The end nearer the reference stays put and the other corner moves the shortest distance onto the new line.</p>
+      <p><kbd>T</kbd> perpendicular · works the same way, but sets fences at right angles to the reference, measured where they meet it. Switching between Parallel and Perpendicular keeps the reference fence.</p>
+      <p><kbd>Q</kbd> square corner · hover a corner from inside the paddock you want to square; the label shows its angle and a dotted line shows where it will go. Click, and the corner moves the shortest distance to make that angle exactly 90° (or 270° for an inside corner) while its two neighbouring corners stay put. Shared corners move for every paddock that uses them.</p>
+      <p><kbd>J</kbd> merge · click the fence between two paddocks, or click two paddocks in turn, to join them into one. The fences they share are removed and the merged paddock keeps the larger one’s name and colour. A paddock drawn inside another can be merged into it. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes a merge.</p>
       <p><kbd>L</kbd> match length · click a fence to use as the reference, then hover another fence near the corner you want to move (a ring marks it) and click; that corner slides along the fence, keeping its bearing, until the fence is the same length.</p>
       <p><kbd>Z</kbd> zooms to all visible paddocks. The eye on a paddock's card hides it on the map (it still counts in totals and exports).</p>
       <p>Magnetic bearings and the magnetic north indicator use the World Magnetic Model (WMM 2025) for today's date. One declination is worked out for the middle of all your paddocks (or the map centre if there are none) and used for every bearing, so parallel fences read the same. It is recalculated when paddocks are added, moved or removed, not when you pan or zoom the map, so it is correct for where your paddocks are rather than wherever the map is showing. WMM 2025 is valid until the end of 2029; from 2030 the page needs updating to WMM 2030, and until then magnetic bearings will slowly lose accuracy. True bearings are not affected.</p>
@@ -470,7 +486,9 @@ function vincenty(p1, p2) {
   const A = 1 + u2 / 16384 * (4096 + u2 * (-768 + u2 * (320 - 175 * u2)));
   const B = u2 / 1024 * (256 + u2 * (-128 + u2 * (74 - 47 * u2)));
   const dS = B * sinS * (cos2Sm + B / 4 * (cosS * (-1 + 2 * cos2Sm * cos2Sm) - B / 6 * cos2Sm * (-3 + 4 * sinS * sinS) * (-3 + 4 * cos2Sm * cos2Sm)));
-  const brg = (Math.atan2(cU2 * sinL, cU1 * sU2 - sU1 * cU2 * cosL) / DEG + 360) % 360;
+  // bearing from the converged longitude difference (sinL and cosL above belong to the step before it,
+  // which put bearings on fences under a metre long out by up to about an arc-second)
+  const brg = (Math.atan2(cU2 * Math.sin(lam), cU1 * sU2 - sU1 * cU2 * Math.cos(lam)) / DEG + 360) % 360;
   return { d: b * A * (sig - dS), brg };
 }
 
@@ -552,7 +570,29 @@ function polyMetrics(ring) {
   }
   A /= 2;
   const centroid = Math.abs(A) > 1e-9 ? fromXY(F, cx / (6 * A), cy / (6 * A)) : ring[0];
-  return { area: Math.abs(A), signed: A, centroid };
+  // Area on an equal-area local projection (sinusoidal on the ellipsoid): east–west scale at each corner's own
+  // latitude, north–south along the meridian. A single east–west scale for the whole paddock was out by up to
+  // about 0.05% on paddocks tens of kilometres across with their corners bunched on one side.
+  // Fences are straight on the ground (geodesics), and a long east–west fence bows away from a straight line on any
+  // map projection (about 11 m mid-span on a 30 km fence), so fences longer than about 1 km are followed every 500 m.
+  const dense = [];
+  ring.forEach((p, i) => {
+    dense.push(p);
+    const q = ring[(i + 1) % ring.length];
+    if (Math.abs(q.lat - p.lat) + Math.abs(q.lng - p.lng) < 0.008) return;
+    const v = vincenty(p, q), n = Math.ceil(v.d / 500) - 1;
+    for (let k = 1; k <= n; k++) dense.push(vincentyDirect(p, v.brg, v.d * k / (n + 1)));
+  });
+  const a = 6378137, e2 = 0.0066943799901413165, lat0 = F.o.lat;
+  const eq = dense.map(p => {
+    const s = Math.sin(p.lat * DEG), sm = Math.sin((p.lat + lat0) / 2 * DEG);
+    const w = Math.sqrt(1 - e2 * s * s), wm = Math.sqrt(1 - e2 * sm * sm);
+    return [(p.lng - F.o.lng) * DEG * a / w * Math.cos(p.lat * DEG), (p.lat - lat0) * DEG * a * (1 - e2) / (wm * wm * wm)];
+  });
+  let Ae = 0;
+  for (let i = 0; i < eq.length; i++) { const [x1, y1] = eq[i], [x2, y2] = eq[(i + 1) % eq.length]; Ae += x1 * y2 - x2 * y1; }
+  Ae /= 2;
+  return { area: Math.abs(Ae), signed: Ae, centroid };
 }
 
 /** Closest point on segment ab to p (all [x,y]); returns parameter t and distance. */
@@ -766,15 +806,11 @@ const fmtBearing = b => state.bearingFmt === 'dms' ? dmsStr(b) : fmtBrg(b).padSt
 const brgRefLabel = () => state.bearingRef === 'mag' ? 'magnetic' : 'true';
 const fmtDecl = d => `${nf(Math.abs(d), 2)}° ${d >= 0 ? 'E' : 'W'}`;
 const fmtMapLen = n => { const v = toLU(n); return (v < 100 ? nf(v, 1) : nf(v, 0)) + ' ' + LU(); };
-function dms(b) {
-  let t = Math.round(b * 3600); t = ((t % 1296000) + 1296000) % 1296000;
-  const d = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
-  return `${String(d).padStart(3, '0')}°${String(m).padStart(2, '0')}′${String(s).padStart(2, '0')}″`;
-}
 
 /* ================= map ================= */
-const DARLINGTON_POINT = [-34.567, 146.000]; // town centre, Darlington Point NSW
-const map = L.map('map', { zoomControl: false, maxZoom: 21, center: DARLINGTON_POINT, zoom: 15 });
+// Example paddocks are centred on open country at 32°34′06.6″S 142°10′06.2″E, about 95 km south-east of Broken Hill NSW.
+const EXAMPLE_CENTRE = [-32.5685, 142.16839];
+const map = L.map('map', { zoomControl: false, maxZoom: 21, center: EXAMPLE_CENTRE, zoom: 14 });
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 const ZoomAll = L.Control.extend({
   options: { position: 'bottomright' },
@@ -1013,10 +1049,6 @@ function pickColor(ring) {
   const pool = free.length ? free : COLORS;
   return pool.reduce((best, c) => (use.get(c.toLowerCase()) || 0) < (use.get(best.toLowerCase()) || 0) ? c : best, pool[0]);
 }
-function nextColor() {
-  const used = state.paddocks.map(p => p.color);
-  return COLORS.find(c => !used.includes(c)) || COLORS[state.paddocks.length % COLORS.length];
-}
 
 /* ================= stats ================= */
 function computeAll() {
@@ -1121,7 +1153,7 @@ function render() {
     if (isHidden(P.id)) continue;
     const sel = P.id === state.selected;
     const onClick = e => {
-      if (state.mode === 'draw' || state.mode === 'measure' || state.mode === 'straighten' || state.mode === 'match') return;
+      if (PICK_MODES.has(state.mode)) return;
       L.DomEvent.stop(e);
       select(P.id);
     };
@@ -1149,6 +1181,10 @@ function render() {
   renderSide();
   updateTools();
   if (state.magNorth) updateNorth();
+  if (mergeFirst && !byId(mergeFirst)) {   // the picked paddock was deleted, cleared or undone
+    mergeFirst = null;
+    if (state.mode === 'merge') { renderMerge(); updateStraightBanner(); }
+  }
 }
 
 function divMarker(ll, html, extra) {
@@ -1436,22 +1472,29 @@ function createPaddock(pts) {
 function setMode(m) {
   if (state.mode === 'draw' && m !== 'draw') { state.draft = null; draftLayer.clearLayers(); }
   if (state.mode === 'measure' && m !== 'measure') { state.measure = null; measureLayer.clearLayers(); }
-  if (state.mode !== m) { straightRef = null; matchRef = null; straightLayer.clearLayers(); }
+  // Parallel and Perpendicular share one reference fence, so switching between them keeps it
+  if (state.mode !== m && !(isAlign(state.mode) && isAlign(m))) { straightRef = null; matchRef = null; mergeFirst = null; }
+  straightLayer.clearLayers();
   state.mode = m;
   if (m !== 'edit') state.selNode = null;
   showSnap(null);
   const c = map.getContainer();
-  c.classList.toggle('mode-draw', m === 'draw' || m === 'measure' || m === 'straighten' || m === 'match');
-  if (m === 'draw' || m === 'measure') map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
+  c.classList.toggle('mode-draw', PICK_MODES.has(m));
+  if (PICK_MODES.has(m)) map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
   $('#bDraw').setAttribute('aria-pressed', m === 'draw');
   $('#bEdit').setAttribute('aria-pressed', m === 'edit');
+  $('#bMerge').setAttribute('aria-pressed', m === 'merge');
   $('#bMeasure').setAttribute('aria-pressed', m === 'measure');
-  $('#bStraight').setAttribute('aria-pressed', m === 'straighten');
+  $('#bParallel').setAttribute('aria-pressed', m === 'parallel');
+  $('#bPerp').setAttribute('aria-pressed', m === 'perp');
+  $('#bSquare').setAttribute('aria-pressed', m === 'square');
   $('#bMatch').setAttribute('aria-pressed', m === 'match');
   updateBanner();
   updateMeasureBanner();
   updateStraightBanner();
   render();
+  if (isAlign(m) || m === 'match') renderStraight();
+  if (m === 'merge') renderMerge();
 }
 
 function updateBanner(msg) {
@@ -1539,6 +1582,13 @@ function restoreSnapshot(s) {
   if (state.selected && !byId(state.selected)) state.selected = null;
   state.selNode = null;
   render(); save();
+  // tool highlights drawn for the old shapes are out of date
+  const gone = R => R && !S.edges.has(edgeKey(R.a, R.b));
+  if (gone(straightRef)) straightRef = null;
+  if (gone(matchRef)) matchRef = null;
+  if (isAlign(state.mode) || state.mode === 'match') { renderStraight(); updateStraightBanner(); }
+  if (state.mode === 'merge') { renderMerge(); updateStraightBanner(); }
+  if (state.mode === 'square') renderSquare();
 }
 
 /* ================= side panel ================= */
@@ -1554,9 +1604,10 @@ function renderSide() {
   const list = $('#list');
   if (!state.paddocks.length) {
     list.innerHTML = '<p class="empty">No paddocks yet. Press <b>Draw paddock</b>, then click each corner on the map.</p><button class="btn" id="bExamples" type="button">Show example paddocks</button>';
+    fitSidebar();
     $('#bExamples').onclick = () => {
       pushUndo(); showExamples(); render(); save();
-      map.fitBounds(L.latLngBounds([DARLINGTON_POINT, ...state.paddocks.flatMap(p => p.ring)]), { padding: [60, 60] });
+      map.fitBounds(L.latLngBounds(state.paddocks.flatMap(p => p.ring)), { padding: [60, 60] });
     };
     return;
   }
@@ -1607,7 +1658,19 @@ function renderSide() {
         </div>
       </div></article>`;
   }).join('');
+  fitSidebar();
 }
+
+/** Keep large numbers whole in the side panel: the summary drops to two columns when a value does not fit in four,
+    and paddock areas move below the names when they would squeeze a name to a few letters. */
+function fitSidebar() {
+  const sum = $('#sum'), list = $('#list');
+  sum.classList.remove('two');
+  if (sum.scrollWidth > sum.clientWidth + 1 || [...sum.querySelectorAll('.v')].some(v => v.scrollWidth > v.clientWidth + 1)) sum.classList.add('two');
+  list.classList.remove('tight');
+  if ([...list.querySelectorAll('.card-h .nm')].some(n => n.clientWidth < 88)) list.classList.add('tight');
+}
+window.addEventListener('resize', fitSidebar);
 
 const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.7"/></svg>';
 const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.7"/><path d="M4 4l16 16"/></svg>';
@@ -1698,7 +1761,7 @@ list.addEventListener('mouseleave', () => hiLayer.clearLayers());
 
 /* ================= export / import ================= */
 const csvq = v => { let s = String(v);
-  if (/^[=+@]/.test(s) || (/^-/.test(s) && !/^-?\d+(\.\d+)?$/.test(s))) s = "'" + s; // stop spreadsheets treating names as formulas
+  if (/^[=+@\t\r]/.test(s) || (/^-/.test(s) && !/^-?\d+(\.\d+)?$/.test(s))) s = "'" + s; // stop spreadsheets treating names as formulas
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const csv = rows => '\ufeff' + rows.map(r => r.map(csvq).join(',')).join('\r\n') + '\r\n';
 const stamp = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -1739,15 +1802,50 @@ function orientRing(ring, ccw) {
   r.push(r[0]);
   return r;
 }
+/** A paddock's own ground with the paddocks inside it cut out, as polygons [outline, ...holes].
+    Fences it shares with a paddock inside it become part of its outline, rather than a hole touching the outline
+    (GIS programs reject that as invalid). A paddock split in two by one inside it gives two polygons.
+    If the shapes do not join up cleanly, falls back to the outline with each inside paddock as a hole. */
+function netPolygons(P) {
+  const kids = S.per.get(P.id).children.map(byId).filter(Boolean);
+  const plain = [[P.ring, ...kids.map(C => C.ring)]];
+  if (!kids.length) return plain;
+  const cw = R => polyMetrics(R).signed > 0 ? R.slice().reverse() : R;
+  const edges = [], add = R => R.forEach((v, i) => edges.push([v, R[(i + 1) % R.length]]));
+  add(cw(P.ring));
+  kids.forEach(C => add(cw(C.ring).slice().reverse()));   // inside paddocks run the other way, so shared fences cancel
+  const dir = new Set(edges.map(([a, b]) => key(a) + '>' + key(b)));
+  const keep = edges.filter(([a, b]) => !dir.has(key(b) + '>' + key(a)));
+  const out = new Map();
+  for (const e of keep) { const k = key(e[0]); if (out.has(k)) return plain; out.set(k, e); }
+  const used = new Set(), rings = [];
+  for (const e of keep) {
+    if (used.has(e)) continue;
+    const ring = [];
+    let cur = e;
+    while (cur && !used.has(cur)) { used.add(cur); ring.push(cur[0]); cur = out.get(key(cur[1])); }
+    if (cur !== e || ring.length < 3) return plain;
+    rings.push(ring);
+  }
+  const polys = rings.filter(R => polyMetrics(R).signed < 0).map(R => [R]);   // outlines run clockwise
+  for (const H of rings.filter(R => polyMetrics(R).signed > 0)) {             // holes run anticlockwise
+    const F = localFrame(H[0]);
+    const host = polys.length === 1 ? polys[0] : polys.find(pl => pointInRing([0, 0], pl[0].map(v => toXY(F, v))));
+    if (!host) return plain;
+    host.push(H);
+  }
+  const net = polys.reduce((a, pl) => a + polyMetrics(pl[0]).area - pl.slice(1).reduce((h, H) => h + polyMetrics(H).area, 0), 0);
+  return polys.length && Math.abs(net - S.per.get(P.id).area) < Math.max(1, net * 1e-5) ? polys : plain;
+}
 function geojson() {
   const feats = [];
   for (const P of state.paddocks) {
     const st = S.per.get(P.id);
-    // RFC 7946: exterior ring anticlockwise, holes (paddocks inside this one) clockwise
-    const rings = [orientRing(P.ring, true), ...st.children.map(c => orientRing(byId(c).ring, false))];
+    // RFC 7946: exterior rings anticlockwise, holes clockwise
+    const polys = netPolygons(P).map(pl => [orientRing(pl[0], true), ...pl.slice(1).map(H => orientRing(H, false))]);
     feats.push({ type: 'Feature', properties: { kind: 'paddock', name: P.name, color: P.color, locked: !!P.locked,
         area_ha: +(st.area / 1e4).toFixed(4), gross_area_ha: +(st.gross / 1e4).toFixed(4), inside: st.parent ? byId(st.parent).name : null, perimeter_m: +st.perim.toFixed(2) },
-      geometry: { type: 'Polygon', coordinates: rings } });
+      geometry: polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : { type: 'MultiPolygon', coordinates: polys } });
   }
   for (const E of S.edges.values()) feats.push({ type: 'Feature',
     properties: { kind: 'fence', length_m: +E.len.toFixed(2), length_ft: +(E.len / FT).toFixed(2), paddocks: [...new Set(E.owners.map(o => byId(o.pid).name))].join('; ') },
@@ -1758,12 +1856,14 @@ function kml() {
   const k = hex => { const h = hex.replace('#', ''); return h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2); };
   const pms = state.paddocks.map(P => {
     const st = S.per.get(P.id);
-    const kc = R => [...R, R[0]].map(v => `${v.lng.toFixed(8)},${v.lat.toFixed(8)},0`).join(' ');
-    const coords = kc(P.ring);
-    const holes = st.children.map(c => `<innerBoundaryIs><LinearRing><coordinates>${kc(byId(c).ring)}</coordinates></LinearRing></innerBoundaryIs>`).join('');
+    // outer boundaries anticlockwise, as the KML specification asks
+    const kc = (R, ccw) => orientRing(R, ccw).map(([x, y]) => `${x.toFixed(8)},${y.toFixed(8)},0`).join(' ');
+    const kpoly = pl => `<Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${kc(pl[0], true)}</coordinates></LinearRing></outerBoundaryIs>` +
+      pl.slice(1).map(H => `<innerBoundaryIs><LinearRing><coordinates>${kc(H, false)}</coordinates></LinearRing></innerBoundaryIs>`).join('') + '</Polygon>';
+    const polys = netPolygons(P), geom = polys.length === 1 ? kpoly(polys[0]) : `<MultiGeometry>${polys.map(kpoly).join('')}</MultiGeometry>`;
     return `<Placemark><name>${esc(P.name)}</name><description>${fmtHa(st.area)} ha (${nf(st.area / SQM_PER_ACRE, 2)} ac)${st.children.length ? `, gross ${fmtHa(st.gross)} ha` : ''}, perimeter ${nf(st.perim, 1)} m</description>
 <Style><LineStyle><color>ff${k(P.color)}</color><width>3</width></LineStyle><PolyStyle><color>55${k(P.color)}</color></PolyStyle></Style>
-<Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${coords}</coordinates></LinearRing></outerBoundaryIs>${holes}</Polygon></Placemark>`;
+${geom}</Placemark>`;
   }).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Paddocks ${stamp()}</name>\n${pms}\n</Document></kml>\n`;
 }
@@ -1862,15 +1962,15 @@ $('#bRedo').onclick = redo;
 $('#bnUndo').onclick = undo;
 $('#bnFinish').onclick = finishDraft;
 $('#bnStop').onclick = () => setMode('view');
-/** Keep the toolbar on one row: first drop the shortcut letters and the Undo/Redo words, then show icons only. */
+/** Fit the toolbar: one row if possible (dropping the shortcut letters and the Undo/Redo words first), else two rows with labels, else icons only. */
 function fitToolbar() {
   const t = $('#tools');
-  const oneRow = () => new Set([...t.querySelectorAll('.tool')].map(b => Math.round(b.getBoundingClientRect().top))).size <= 1;
-  t.classList.remove('tc1', 'tc2');
-  if (oneRow()) return;
-  t.classList.add('tc1');
-  if (oneRow()) return;
-  t.classList.remove('tc1'); t.classList.add('tc2');
+  const rows = () => new Set([...t.querySelectorAll('.tool')].map(b => Math.round(b.getBoundingClientRect().top))).size;
+  const use = cls => { t.classList.remove('tc1', 'tc2', 'tr2'); cls.split(' ').filter(Boolean).forEach(c => t.classList.add(c)); };
+  // one row with labels, then one row without shortcut letters, then labels over two rows, then icons only
+  for (const [cls, most] of [['', 1], ['tc1', 1], ['tr2', 2], ['tc1 tr2', 2]]) { use(cls); if (rows() <= most) return; }
+  use('tc2');
+  if (rows() > 1) t.classList.add('tr2');
 }
 window.addEventListener('resize', fitToolbar);
 function locateMe() {
@@ -1899,7 +1999,7 @@ document.querySelectorAll('[data-len]').forEach(b => b.onclick = () => {
 document.querySelectorAll('[data-bref]').forEach(b => b.onclick = () => {
   state.bearingRef = b.dataset.bref === 'mag' ? 'mag' : 'true';
   document.querySelectorAll('[data-bref]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  renderSide(); if (state.mode === 'straighten') { renderStraight(); updateStraightBanner(); } save();
+  renderSide(); if (isAlign(state.mode)) { renderStraight(); updateStraightBanner(); } save();
 });
 document.querySelectorAll('[data-llfmt]').forEach(b => b.onclick = () => {
   state.llFmt = b.dataset.llfmt === 'dms' ? 'dms' : 'dec';
@@ -1909,7 +2009,7 @@ document.querySelectorAll('[data-llfmt]').forEach(b => b.onclick = () => {
 document.querySelectorAll('[data-bfmt]').forEach(b => b.onclick = () => {
   state.bearingFmt = b.dataset.bfmt === 'dms' ? 'dms' : 'dec';
   document.querySelectorAll('[data-bfmt]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  renderSide(); if (state.mode === 'straighten') { renderStraight(); updateStraightBanner(); } save();
+  renderSide(); if (isAlign(state.mode)) { renderStraight(); updateStraightBanner(); } save();
 });
 document.querySelectorAll('[data-area]').forEach(b => b.onclick = () => {
   state.areaUnit = b.dataset.area === 'ac' ? 'ac' : 'ha';
@@ -1980,7 +2080,7 @@ $('#searchForm').addEventListener('submit', async e => {
       }
     }
   } catch { /* fall through */ }
-  toast(reached ? `No match for “${q}”` : 'Place search is unavailable right now. Type coordinates instead, e.g. -34.57, 146.00');
+  toast(reached ? `No match for “${q}”` : 'Place search is unavailable right now. Type coordinates instead, e.g. -32.569, 142.168');
 });
 
 function setFill(on) { state.fill = on; $('#fillOn').checked = on; render(); save(); toast(on ? 'Paddock fill on' : 'Fill off: boundaries only'); }
@@ -2131,15 +2231,18 @@ $('#projIn').onchange = async e => {
   if (d.layer) setBase(d.layer);
   syncSettingsUI();
   stitch(); cleanup(); render();
-  if (d.view && isFinite(d.view.lat) && isFinite(d.view.lng) && Math.abs(d.view.lat) <= 90) map.setView([d.view.lat, d.view.lng], isFinite(d.view.zoom) ? Math.min(21, Math.max(2, d.view.zoom)) : 16);
+  if (d.view && Number.isFinite(d.view.lat) && Number.isFinite(d.view.lng) && Math.abs(d.view.lat) <= 90) map.setView([d.view.lat, d.view.lng], Number.isFinite(d.view.zoom) ? Math.min(21, Math.max(2, d.view.zoom)) : 16);
   else if (paddocks.length) map.fitBounds(L.latLngBounds(paddocks.flatMap(p => p.ring)), { padding: [40, 40] });
   save();
   toast(`Opened ${f.name}: ${paddocks.length} paddock${paddocks.length === 1 ? '' : 's'}`);
 };
 
-/* ----- straighten: give fences the reference fence's bearing ----- */
-let straightRef = null;   // { a, b, brg, name }
+/* ----- parallel and perpendicular: give fences the reference fence's bearing, or a right angle to it ----- */
+let straightRef = null;   // { a, b, brg, name }, shared by Parallel and Perpendicular
 const wrap180 = x => ((x + 540) % 360) - 180;
+const isAlign = m => m === 'parallel' || m === 'perp';
+/** Modes where a click on the map picks something rather than selecting a paddock. */
+const PICK_MODES = new Set(['draw', 'measure', 'parallel', 'perp', 'match', 'square', 'merge']);
 
 /** The fence (paddock edge) nearest a map point, within a few pixels. */
 function nearestFence(latlng) {
@@ -2181,10 +2284,12 @@ function renderStraight(hover) {
   }
 }
 
+/** Banner for Parallel, Perpendicular, Match length, Square corner and Merge. */
 function updateStraightBanner() {
   const b = $('#sbanner');
-  if (state.mode !== 'straighten' && state.mode !== 'match') { b.hidden = true; return; }
+  if (!isAlign(state.mode) && state.mode !== 'match' && state.mode !== 'square' && state.mode !== 'merge') { b.hidden = true; return; }
   b.hidden = false;
+  $('#sbReset').textContent = state.mode === 'merge' ? 'Clear pick' : 'New reference';
   if (state.mode === 'match') {
     $('#sbReset').hidden = !matchRef;
     $('#sbMsg').innerHTML = matchRef
@@ -2192,9 +2297,25 @@ function updateStraightBanner() {
       : 'Click the fence to use as the reference length.';
     return;
   }
+  if (state.mode === 'square') {
+    $('#sbReset').hidden = true;
+    $('#sbMsg').innerHTML = COARSE
+      ? 'Tap a corner from just inside the paddock you want to square. Its two neighbouring corners stay put.'
+      : 'Hover a corner from inside the paddock you want to square, then click. Its two neighbouring corners stay put.';
+    return;
+  }
+  if (state.mode === 'merge') {
+    const first = mergeFirst && byId(mergeFirst);
+    $('#sbReset').hidden = !first;
+    $('#sbMsg').innerHTML = first
+      ? `<b>${esc(first.name)}</b> picked. Click a paddock that shares a fence with it, or lies inside it.`
+      : 'Click the fence between two paddocks to merge them, or click two paddocks in turn.';
+    return;
+  }
   $('#sbReset').hidden = !straightRef;
+  const perp = state.mode === 'perp';
   $('#sbMsg').innerHTML = straightRef
-    ? `Reference <b>${fmtBearing(shownBrg(straightRef.brg, S.decl))} ${brgRefLabel()}</b> (${esc(straightRef.name)}). Click fences to give them this bearing.`
+    ? `Reference <b>${fmtBearing(shownBrg(straightRef.brg, S.decl))} ${brgRefLabel()}</b> (${esc(straightRef.name)}). ${perp ? 'Click fences to set them at right angles to it.' : 'Click fences to give them this bearing.'}`
     : 'Click the fence to use as the reference bearing.';
 }
 
@@ -2204,7 +2325,15 @@ function followRef(R, fromKey, to) {
   if (key(R.a) === fromKey) R.a = { lat: to.lat, lng: to.lng };
   if (key(R.b) === fromKey) R.b = { lat: to.lat, lng: to.lng };
 }
-function straightenClick(latlng) {
+/** True bearing of the reference fence at the point on it nearest p (bearings change slightly along a long fence). */
+function refBrgNear(R, p) {
+  const F = localFrame(R.a), t = segProj(toXY(F, p), toXY(F, R.a), toXY(F, R.b)).t;
+  if (t <= 1e-9) return vincenty(R.a, R.b).brg;
+  if (t >= 1 - 1e-9) return norm360(vincenty(R.b, R.a).brg + 180);
+  return vincenty({ lat: R.a.lat + (R.b.lat - R.a.lat) * t, lng: R.a.lng + (R.b.lng - R.a.lng) * t }, R.b).brg;
+}
+function alignClick(latlng) {
+  const perp = state.mode === 'perp';
   const f = nearestFence(latlng);
   if (!f) { toast(straightRef ? 'Click closer to a fence line' : 'Click on a fence line to pick the reference'); return; }
   if (!straightRef) {
@@ -2227,33 +2356,53 @@ function straightenClick(latlng) {
   for (const P of state.paddocks) P.ring.forEach((v, i) => { if (key(v) === mk) members.push({ P, i }); });
   const locked = [...new Set(members.filter(m => m.P.locked).map(m => m.P.name))];
   if (locked.length) { toast(`${locked.join(', ')} is locked, so that corner can't move`); return; }
-  // table bearing of this fence runs from ring[i] to ring[i+1]; aim it at the reference bearing or its reverse
+  // table bearing of this fence runs from ring[i] to ring[i+1]
   const tableBrg = q => fixedIsStart ? vincenty(fixed, q).brg : vincenty(q, fixed).brg;
-  const cur = tableBrg(mov);
-  const want = Math.abs(wrap180(straightRef.brg - cur)) <= 90 ? straightRef.brg : (straightRef.brg + 180) % 360;
+  let measure, want;
+  if (perp) {
+    // right angle measured where the fence meets the reference: bearings taken at the fixed end
+    measure = q => vincenty(fixed, q).brg;
+    const rb = refBrgNear(straightRef, fixed), c1 = norm360(rb + 90), c2 = norm360(rb - 90), now = measure(mov);
+    want = Math.abs(wrap180(c1 - now)) <= Math.abs(wrap180(c2 - now)) ? c1 : c2;
+  } else {
+    // aim the table bearing at the reference bearing or its reverse
+    measure = tableBrg;
+    const now = measure(mov);
+    want = Math.abs(wrap180(straightRef.brg - now)) <= 90 ? straightRef.brg : (straightRef.brg + 180) % 360;
+  }
+  const cur = measure(mov);
+  if (Math.abs(wrap180(want - cur)) < 1e-7) { toast(perp ? 'Already at right angles to the reference' : 'Already on that bearing'); return; }
   const F = localFrame(fixed), m0 = toXY(F, mov);
   let phi = vincenty(fixed, mov).brg, target = null;
-  for (let it = 0; it < 6; it++) {
+  for (let it = 0; it < 8; it++) {
     const ux = Math.sin(phi * DEG), uy = Math.cos(phi * DEG);
     const t = m0[0] * ux + m0[1] * uy;
-    if (t <= 0.01) { toast('That fence is at right angles to the reference, so there is no nearby position on the same bearing'); return; }
+    if (t <= 0.01) {
+      toast(perp ? 'That fence runs parallel to the reference, so there is no nearby position at right angles to it'
+                 : 'That fence is at right angles to the reference, so there is no nearby position on the same bearing');
+      return;
+    }
     target = fromXY(F, ux * t, uy * t);
-    const err = wrap180(want - tableBrg(target));
+    const err = wrap180(want - measure(target));
     if (Math.abs(err) < 1e-9) break;
     phi += err;
   }
-  if (Math.abs(wrap180(want - cur)) < 1e-7) { toast('Already on that bearing'); return; }
   const shift = vincenty(mov, target).d;
   pushUndo();
   for (const m of members) m.P.ring[m.i] = { lat: target.lat, lng: target.lng };
   followRef(straightRef, mk, target); followRef(matchRef, mk, target);
   stitch(); cleanup(); render(); save();
   renderStraight(); updateStraightBanner();
-  toast(`${f.P.name} F${f.i + 1} set to ${fmtBearing(shownBrg(tableBrg(target), S.decl))} ${brgRefLabel()} · corner moved ${nf(toLU(shift), shift < 1 ? 2 : 1)} ${LU()}`);
+  toast(`${f.P.name} F${f.i + 1} set ${perp ? 'at right angles' : 'parallel'} to the reference: ${fmtBearing(shownBrg(tableBrg(target), S.decl))} ${brgRefLabel()} · corner moved ${nf(toLU(shift), shift < 1 ? 2 : 1)} ${LU()}`);
 }
-$('#bStraight').onclick = () => setMode(state.mode === 'straighten' ? 'view' : 'straighten');
+$('#bParallel').onclick = () => setMode(state.mode === 'parallel' ? 'view' : 'parallel');
+$('#bPerp').onclick = () => setMode(state.mode === 'perp' ? 'view' : 'perp');
 $('#sbStop').onclick = () => setMode('view');
-$('#sbReset').onclick = () => { straightRef = null; matchRef = null; renderStraight(); updateStraightBanner(); };
+$('#sbReset').onclick = () => {
+  straightRef = null; matchRef = null; mergeFirst = null;
+  if (state.mode === 'merge') renderMerge(); else renderStraight();
+  updateStraightBanner();
+};
 
 /* ----- match length: give fences the reference fence's length ----- */
 let matchRef = null;   // { a, b, len, name }
@@ -2290,6 +2439,227 @@ function matchClick(latlng) {
   toast(`${f.P.name} F${f.i + 1} set to ${nf(toLU(vincenty(fixed, target).d), 2)} ${LU()} · corner moved ${nf(toLU(shift), shift < 1 ? 2 : 1)} ${LU()}`);
 }
 $('#bMatch').onclick = () => setMode(state.mode === 'match' ? 'view' : 'match');
+
+/* ----- square corner: make the angle at a corner exactly 90° (270° for an inside corner) ----- */
+/** Corner nearest the pointer, and the paddock whose angle is meant: the one the pointer is inside
+    (the innermost if paddocks are nested), else the selected one, else the first that uses the corner. */
+function cornerAt(latlng) {
+  const pt = map.latLngToContainerPoint(latlng), tol = COARSE ? 22 : 16;
+  let best = null, bd = tol;
+  for (const P of visiblePaddocks()) for (const v of P.ring) {
+    const d = pt.distanceTo(map.latLngToContainerPoint(v));
+    if (d < bd) { bd = d; best = v; }
+  }
+  if (!best) return null;
+  const k = key(best), F = localFrame(latlng);
+  const owners = visiblePaddocks().map(P => ({ P, i: P.ring.findIndex(v => key(v) === k) })).filter(o => o.i >= 0);
+  const inside = owners.filter(o => pointInRing([0, 0], o.P.ring.map(v => toXY(F, v))))
+    .sort((a, b) => S.per.get(a.P.id).gross - S.per.get(b.P.id).gross);
+  return inside[0] || owners.find(o => o.P.id === state.selected) || owners[0];
+}
+/** Where corner i must move so the paddock's angle there is exactly 90° (or 270°), with its two neighbours fixed.
+    The Thales circle on the neighbours gives the position (the corner slides along the line from their midpoint),
+    then it is refined so the angle between the ellipsoidal (Vincenty) bearings is exact. */
+function squareTarget(ring, i) {
+  const n = ring.length, C = ring[i], A = ring[(i - 1 + n) % n], B = ring[(i + 1) % n];
+  const cw = polyMetrics(ring).signed < 0;
+  const angAt = X => { const d = vincenty(X, A).brg - vincenty(X, B).brg; return norm360(cw ? d : -d); };
+  const now = angAt(C), goal = now < 180 ? 90 : 270;
+  const res = { A, B, C, now, goal };
+  if (Math.abs(now - 180) < 1) { res.straight = true; return res; }
+  const F = localFrame(C), a = toXY(F, A), b = toXY(F, B);
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, r = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, dl = Math.hypot(mx, my);
+  if (r < 0.01 || dl < 1e-9) { res.straight = true; return res; }
+  const ux = -mx / dl, uy = -my / dl;
+  const at = rho => fromXY(F, mx + ux * rho, my + uy * rho);
+  const f = rho => wrap180(angAt(at(rho)) - goal);
+  let r0 = r, f0 = f(r0), r1 = r * 1.0001, f1 = f(r1);
+  for (let it = 0; it < 12 && Math.abs(f1) > 1e-10 && f1 !== f0; it++) {
+    const r2 = Math.min(2 * r, Math.max(0.5 * r, r1 - f1 * (r1 - r0) / (f1 - f0)));
+    r0 = r1; f0 = f1; r1 = r2; f1 = f(r1);
+  }
+  res.target = at(r1);
+  res.shift = vincenty(C, res.target).d;
+  return res;
+}
+function renderSquare(hover) {
+  straightLayer.clearLayers();
+  if (!hover) { updateStraightBanner(); return; }
+  const { P, i } = hover, sq = squareTarget(P.ring, i), done = !sq.straight && sq.shift < 0.0005;
+  for (const X of [sq.A, sq.B]) {
+    L.polyline([sq.C, X], { color: '#fff', weight: 8, opacity: .55, interactive: false }).addTo(straightLayer);
+    L.polyline([sq.C, X], { color: '#111', weight: 2.5, dashArray: '6 5', interactive: false }).addTo(straightLayer);
+  }
+  if (!sq.straight && !done) {   // dotted preview of the squared corner
+    L.polyline([sq.A, sq.target, sq.B], { color: '#fff', weight: 4, opacity: .8, interactive: false }).addTo(straightLayer);
+    L.polyline([sq.A, sq.target, sq.B], { color: '#111', weight: 1.5, dashArray: '2 5', interactive: false }).addTo(straightLayer);
+    L.circleMarker(sq.target, { radius: 5, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(straightLayer);
+  }
+  L.circleMarker(sq.C, { radius: 9, color: '#111', weight: 3, fillColor: '#fff', fillOpacity: .9, interactive: false }).addTo(straightLayer);
+  // angle label on the pointer's side of the corner, which is inside the paddock being squared
+  const pc = map.latLngToContainerPoint(sq.C), pp = map.latLngToContainerPoint(hover.cursor || sq.C);
+  const dl = Math.hypot(pp.x - pc.x, pp.y - pc.y), dx = dl > 1 ? (pp.x - pc.x) / dl : 0, dy = dl > 1 ? (pp.y - pc.y) / dl : -1;
+  const txt = sq.straight ? `${nf(sq.now, 2)}° · straight` : done ? `${nf(sq.now, 2)}° · square` : `${nf(sq.now, 2)}° → ${sq.goal}°`;
+  divMarker(sq.C, `<div class="slabel live" style="transform:translate(-50%,-50%) translate(${(dx * 38).toFixed(1)}px,${(dy * 38).toFixed(1)}px)">${txt}</div>`).addTo(straightLayer);
+  $('#sbMsg').innerHTML = sq.straight
+    ? `${esc(P.name)} C${i + 1} is <b>${nf(sq.now, 2)}°</b>, almost straight, so it cannot be squared.`
+    : done ? `${esc(P.name)} C${i + 1} is already square.`
+    : `${esc(P.name)} C${i + 1} is <b>${nf(sq.now, 2)}°</b>. Click to make it <b>${sq.goal}°</b> (moves ${nf(toLU(sq.shift), sq.shift < 1 ? 2 : 1)} ${LU()}).`;
+}
+function squareClick(latlng) {
+  const c = cornerAt(latlng);
+  if (!c) { toast('Click on a paddock corner'); return; }
+  const { P, i } = c, sq = squareTarget(P.ring, i), label = `${P.name} C${i + 1}`;
+  if (sq.straight) { toast(`${label} is ${nf(sq.now, 2)}°, almost a straight line, so there is no nearby square position. Move it in Edit instead.`); return; }
+  if (sq.shift < 0.0005) { toast(`${label} is already square`); return; }
+  const mk = key(sq.C), members = [];
+  for (const Q of state.paddocks) Q.ring.forEach((v, j) => { if (key(v) === mk) members.push({ P: Q, i: j }); });
+  const locked = [...new Set(members.filter(m => m.P.locked).map(m => m.P.name))];
+  if (locked.length) { toast(`${locked.join(', ')} is locked, so that corner cannot move`); return; }
+  pushUndo();
+  for (const m of members) m.P.ring[m.i] = { lat: sq.target.lat, lng: sq.target.lng };
+  followRef(straightRef, mk, sq.target); followRef(matchRef, mk, sq.target);
+  stitch(); cleanup(); render(); save();
+  const h = cornerAt(latlng);
+  renderSquare(h && Object.assign(h, { cursor: latlng }));
+  toast(`${label} squared to ${sq.goal}° (was ${nf(sq.now, 2)}°) · corner moved ${nf(toLU(sq.shift), sq.shift < 1 ? 2 : 1)} ${LU()}`);
+}
+$('#bSquare').onclick = () => setMode(state.mode === 'square' ? 'view' : 'square');
+
+/* ----- merge: join two paddocks into one ----- */
+let mergeFirst = null;   // id of the first paddock picked
+/** Innermost visible paddock containing a map point. */
+function paddockAt(latlng) {
+  const F = localFrame(latlng);
+  let best = null, ba = Infinity;
+  for (const P of visiblePaddocks()) {
+    if (!pointInRing([0, 0], P.ring.map(v => toXY(F, v)))) continue;
+    const a = S.per.get(P.id).gross;
+    if (a < ba) { ba = a; best = P; }
+  }
+  return best;
+}
+/** A fence near the pointer that belongs to exactly two visible paddocks. */
+function sharedFenceAt(latlng) {
+  const f = nearestFence(latlng);
+  if (!f) return null;
+  const E = S.edges.get(edgeKey(f.a, f.b));
+  const ids = E ? [...new Set(E.owners.map(o => o.pid))].filter(id => !isHidden(id)) : [];
+  return ids.length === 2 ? { a: f.a, b: f.b, ids } : null;
+}
+const sharedBetween = (id1, id2) => [...S.edges.values()]
+  .filter(E => E.owners.some(o => o.pid === id1) && E.owners.some(o => o.pid === id2)).map(E => [E.a, E.b]);
+/** Outline of two side-by-side paddocks: every fence of both, less the fences they share.
+    Returns { rings, ends } with the largest ring first (any others are areas the two enclose), or { error }. */
+function unionRings(R1, R2) {
+  const cwRing = R => polyMetrics(R).signed > 0 ? R.slice().reverse() : R;
+  const edges = [];
+  for (const R of [cwRing(R1), cwRing(R2)]) R.forEach((v, i) => edges.push([v, R[(i + 1) % R.length]]));
+  // both outlines run clockwise, so a shared fence appears once in each direction
+  const dir = new Set(edges.map(([a, b]) => key(a) + '>' + key(b)));
+  const isShared = ([a, b]) => dir.has(key(b) + '>' + key(a));
+  const keep = edges.filter(e => !isShared(e)), ends = new Set();
+  edges.filter(isShared).forEach(([a, b]) => { ends.add(key(a)); ends.add(key(b)); });
+  if (keep.length === edges.length) return { error: 'they do not share a fence' };
+  const out = new Map();
+  for (const e of keep) {
+    const k = key(e[0]);
+    if (out.has(k)) return { error: 'they also touch or overlap away from their shared fence' };
+    out.set(k, e);
+  }
+  const used = new Set(), rings = [];
+  for (const e of keep) {
+    if (used.has(e)) continue;
+    const ring = [];
+    let cur = e;
+    while (cur && !used.has(cur)) { used.add(cur); ring.push(cur[0]); cur = out.get(key(cur[1])); }
+    if (cur !== e || ring.length < 3) return { error: 'their outline does not close into a single boundary' };
+    rings.push(ring);
+  }
+  if (!rings.length) return { error: 'their outline does not close into a single boundary' };
+  rings.sort((p, q) => polyMetrics(q).area - polyMetrics(p).area);
+  return { rings, ends };
+}
+/** Join two paddocks. The larger keeps its name, colour and first corner; the fences they shared are removed. */
+function mergePaddocks(id1, id2) {
+  const P1 = byId(id1), P2 = byId(id2);
+  if (!P1 || !P2 || P1 === P2) return;
+  const gross = P => S.per.get(P.id).gross, parentOf = id => S.per.get(id).parent;
+  const big = gross(P1) >= gross(P2) ? P1 : P2, small = big === P1 ? P2 : P1;
+  const locked = [P1, P2].filter(P => P.locked).map(P => P.name);
+  if (locked.length) { toast(`${locked.join(' and ')} ${locked.length > 1 ? 'are' : 'is'} locked. Unlock to merge.`); return; }
+  const fail = why => toast(`${small.name} and ${big.name} were not merged: ${why}.`);
+  let ring;
+  if (parentOf(small.id) === big.id) {
+    ring = big.ring;   // small lies inside big, so removing it is the merge
+  } else {
+    for (let p = parentOf(small.id), d = 0; p && d < 50; p = parentOf(p), d++) {
+      if (p === big.id) { fail(`${small.name} is inside ${byId(parentOf(small.id)).name}, so merge it with that paddock`); return; }
+    }
+    const u = unionRings(big.ring, small.ring);
+    if (u.error) { fail(u.error); return; }
+    // any further ring is an area the two enclose: acceptable only if it is already a paddock (it becomes nested)
+    for (const hole of u.rings.slice(1)) {
+      const hm = polyMetrics(hole);
+      const known = state.paddocks.some(Q => { const qm = polyMetrics(Q.ring); return Math.abs(qm.area - hm.area) < Math.max(1, hm.area * 1e-4) && vincenty(qm.centroid, hm.centroid).d < 1; });
+      if (!known) { fail('together they would enclose an area that is not a paddock. Draw a paddock over that area first'); return; }
+    }
+    ring = u.rings[0].map(v => v.auto ? { lat: v.lat, lng: v.lng, auto: true } : { lat: v.lat, lng: v.lng });
+    // where the shared fence ended, drop corners now in a straight line, unless another paddock still uses them
+    const others = new Set();
+    for (const Q of state.paddocks) if (Q !== big && Q !== small) Q.ring.forEach(v => others.add(key(v)));
+    for (let i = ring.length - 1; i >= 0 && ring.length > 3; i--) {
+      const k = key(ring[i]);
+      if (!u.ends.has(k) || others.has(k)) continue;
+      const n = ring.length, F = localFrame(ring[i]);
+      if (segProj([0, 0], toXY(F, ring[(i - 1 + n) % n]), toXY(F, ring[(i + 1) % n])).d < STITCH_M) ring.splice(i, 1);
+    }
+    const s = ring.findIndex(v => key(v) === key(big.ring[0]));   // keep the larger paddock's C1 where it survives
+    if (s > 0) ring = [...ring.slice(s), ...ring.slice(0, s)];
+  }
+  pushUndo();
+  big.ring = clockwise(ring.map(v => Object.assign({}, v)));
+  state.paddocks = state.paddocks.filter(P => P !== small);
+  state.hidden.delete(small.id);
+  state.selected = big.id; state.selNode = null; mergeFirst = null;
+  stitch(); cleanup(); render(); save();
+  renderMerge(); updateStraightBanner();
+  toast(`${small.name} merged into ${big.name}. Undo is available.`);
+}
+function mergeClick(latlng) {
+  const sf = sharedFenceAt(latlng);
+  if (sf) { mergePaddocks(sf.ids[0], sf.ids[1]); return; }
+  const P = paddockAt(latlng);
+  if (!P) { toast('Click inside a paddock, or on the fence between two paddocks'); return; }
+  if (!mergeFirst || !byId(mergeFirst) || mergeFirst === P.id) mergeFirst = mergeFirst === P.id ? null : P.id;
+  else { mergePaddocks(mergeFirst, P.id); return; }
+  renderMerge({ P }); updateStraightBanner();
+}
+function outlinePaddock(P, strong) {
+  L.polygon(P.ring, { fill: false, color: '#fff', weight: strong ? 9 : 7, opacity: strong ? .9 : .5, interactive: false }).addTo(straightLayer);
+  L.polygon(P.ring, { fill: false, color: '#111', weight: strong ? 4 : 2.5, dashArray: strong ? null : '6 5', interactive: false }).addTo(straightLayer);
+}
+/** Fences that a merge would remove: thick white with a black dash. */
+function markRemoved(segs) {
+  for (const s of segs) {
+    L.polyline(s, { color: '#fff', weight: 9, opacity: .95, interactive: false }).addTo(straightLayer);
+    L.polyline(s, { color: '#111', weight: 3, dashArray: '3 7', interactive: false }).addTo(straightLayer);
+  }
+}
+function renderMerge(hover) {
+  straightLayer.clearLayers();
+  const first = mergeFirst && byId(mergeFirst);
+  if (first && !isHidden(first.id)) outlinePaddock(first, true);
+  if (!hover) return;
+  if (hover.fence) {
+    hover.fence.ids.map(byId).forEach(P => outlinePaddock(P, false));
+    markRemoved(sharedBetween(hover.fence.ids[0], hover.fence.ids[1]));
+  } else if (hover.P && hover.P !== first) {
+    outlinePaddock(hover.P, false);
+    if (first) markRemoved(sharedBetween(first.id, hover.P.id));
+  }
+}
+$('#bMerge').onclick = () => setMode(state.mode === 'merge' ? 'view' : 'merge');
 
 /* ----- quick measure ----- */
 function measureClick(latlng) {
@@ -2485,13 +2855,13 @@ function drawProfile() {
   if (W < 50 || H < 40) return;
   const d = prof.d.map(toLU), e = prof.e.map(toLU), T = toLU(prof.L), U = LU();
   // stats
-  let climb = 0, fall = 0, slope = 0, maxG = 0, maxGi = 0;
+  let climb = 0, fall = 0, slope = 0, maxG = 0;
   for (let i = 1; i < e.length; i++) {
     const dh = e[i] - e[i - 1], dd = d[i] - d[i - 1];
     if (dh > 0) climb += dh; else fall -= dh;
     slope += Math.hypot(dh, dd);
     const g = dd > 0 ? Math.abs(dh / dd) * 100 : 0;
-    if (g > maxG) { maxG = g; maxGi = i; }
+    if (g > maxG) maxG = g;
   }
   const emin = Math.min(...e), emax = Math.max(...e);
   $('#pfSrc').textContent = prof.src;
@@ -2571,8 +2941,10 @@ window.addEventListener('resize', () => { if (prof && prof.e) drawProfile(); });
 map.on('click', e => {
   if (state.mode === 'draw') { drawClick(e.latlng); updateTools(); return; }
   if (state.mode === 'measure') { measureClick(e.latlng); return; }
-  if (state.mode === 'straighten') { straightenClick(e.latlng); return; }
+  if (isAlign(state.mode)) { alignClick(e.latlng); return; }
   if (state.mode === 'match') { matchClick(e.latlng); return; }
+  if (state.mode === 'square') { squareClick(e.latlng); return; }
+  if (state.mode === 'merge') { mergeClick(e.latlng); return; }
   if (state.mode === 'edit') { if (state.selNode) { state.selNode = null; renderHandles(); updateTools(); } return; }
   if (state.selected) { state.selected = null; render(); }
 });
@@ -2581,8 +2953,10 @@ map.on('dblclick', () => {
   if (state.mode === 'measure') endMeasureLine();
 });
 map.on('mousemove', e => {
-  if (state.mode === 'straighten') { renderStraight(nearestFence(e.latlng)); return; }
+  if (isAlign(state.mode)) { renderStraight(nearestFence(e.latlng)); return; }
   if (state.mode === 'match') { const f = nearestFence(e.latlng); if (f) f.cursor = e.latlng; renderStraight(f); return; }
+  if (state.mode === 'square') { const c = cornerAt(e.latlng); renderSquare(c && Object.assign(c, { cursor: e.latlng })); return; }
+  if (state.mode === 'merge') { const sf = sharedFenceAt(e.latlng); renderMerge(sf ? { fence: sf } : { P: paddockAt(e.latlng) }); return; }
   if (state.mode === 'measure') {
     const M = state.measure;
     if (!M || M.done) { showSnap(findSnap(e.latlng)); return; }
@@ -2603,8 +2977,16 @@ map.on('mousemove', e => {
 map.on('mouseout', () => {
   if (state.mode === 'draw') { showSnap(null); renderDraft(); }
   if (state.mode === 'measure') { showSnap(null); renderMeasure(); }
+  if (state.mode === 'square') renderSquare();
+  if (state.mode === 'merge') renderMerge();
 });
-map.on('zoomend', () => { updateBufferWeight(); updateBufferOut(); if (dragging) return; renderLabels(); renderHandles(); updateSnapOut(); if (state.measure) renderMeasure(); if (state.mode === 'straighten' || state.mode === 'match') renderStraight(); });
+map.on('zoomend', () => {
+  updateBufferWeight(); updateBufferOut(); if (dragging) return; renderLabels(); renderHandles(); updateSnapOut();
+  if (state.measure) renderMeasure();
+  if (isAlign(state.mode) || state.mode === 'match') renderStraight();
+  if (state.mode === 'square') renderSquare();
+  if (state.mode === 'merge') renderMerge();
+});
 map.on('moveend', save);
 
 document.addEventListener('keydown', e => {
@@ -2620,12 +3002,16 @@ document.addEventListener('keydown', e => {
     case 'e': case 'E': setMode(state.mode === 'edit' ? 'view' : 'edit'); break;
     case 'f': case 'F': setFill(!state.fill); break;
     case 'm': case 'M': setMode(state.mode === 'measure' ? 'view' : 'measure'); break;
-    case 's': case 'S': setMode(state.mode === 'straighten' ? 'view' : 'straighten'); break;
+    case 'p': case 'P': setMode(state.mode === 'parallel' ? 'view' : 'parallel'); break;
+    case 't': case 'T': setMode(state.mode === 'perp' ? 'view' : 'perp'); break;
+    case 'q': case 'Q': setMode(state.mode === 'square' ? 'view' : 'square'); break;
+    case 'j': case 'J': setMode(state.mode === 'merge' ? 'view' : 'merge'); break;
     case 'l': case 'L': setMode(state.mode === 'match' ? 'view' : 'match'); break;
     case 'z': case 'Z': zoomAll(); break;
     case 'Escape':
-      if (state.mode === 'straighten' && straightRef) { straightRef = null; renderStraight(); updateStraightBanner(); break; }
+      if (isAlign(state.mode) && straightRef) { straightRef = null; renderStraight(); updateStraightBanner(); break; }
       if (state.mode === 'match' && matchRef) { matchRef = null; renderStraight(); updateStraightBanner(); break; }
+      if (state.mode === 'merge' && mergeFirst) { mergeFirst = null; renderMerge(); updateStraightBanner(); break; }
       if (state.mode === 'draw' && state.draft && state.draft.pts.length) { state.draft = null; draftLayer.clearLayers(); updateBanner(); updateTools(); }
       else if (state.mode === 'measure' && state.measure && state.measure.pts.length) clearMeasure();
       else if (prof) closeProfile();
@@ -2689,13 +3075,19 @@ function load() {
   return true;
 }
 
+/** Three example paddocks: North and South are four-sided, East has six sides, and each shares a fence with the
+    other two. No corner is square. Laid out in metres on a plan centred on EXAMPLE_CENTRE. */
 function exampleData() {
+  const F = localFrame({ lat: EXAMPLE_CENTRE[0], lng: EXAMPLE_CENTRE[1] });
+  const cx = 1200, cy = 1000;   // plan centre
+  const R = pts => clockwise(pts.map(([x, y]) => fromXY(F, x - cx, y - cy)));
+  // corners shared between paddocks
+  const C = [-150, 1050], N = [1550, 1000], Fn = [1100, 2150], J = [1150, -150];
   return [
-    { id: uid(), name: 'Example West', color: COLORS[0], ring: [
-      { lat: -34.5800, lng: 146.0000 }, { lat: -34.5800, lng: 146.0049 }, { lat: -34.5845, lng: 146.0049 }, { lat: -34.5845, lng: 146.0000 }] },
-    { id: uid(), name: 'Example East', color: COLORS[1], ring: [
-      { lat: -34.5800, lng: 146.0049 }, { lat: -34.5798, lng: 146.0096 }, { lat: -34.5832, lng: 146.0105 }, { lat: -34.5847, lng: 146.0070 }, { lat: -34.5845, lng: 146.0049 }] }
-  ];
+    { name: 'North', pts: [C, [100, 2000], Fn, N] },
+    { name: 'South', pts: [[0, 0], C, N, J] },
+    { name: 'East', pts: [N, Fn, [2200, 1950], [2550, 1050], [2350, 150], J] }
+  ].map((p, i) => ({ id: uid(), name: p.name, color: COLORS[i], ring: R(p.pts) }));
 }
 function showExamples() {
   state.paddocks = exampleData();
@@ -2718,8 +3110,8 @@ if (had) {
   const all = L.latLngBounds(state.paddocks.flatMap(p => p.ring));
   if (!viewRestored || !map.getBounds().intersects(all)) map.fitBounds(all, { padding: [40, 40] });
 } else {
-  map.fitBounds(L.latLngBounds([DARLINGTON_POINT, ...state.paddocks.flatMap(p => p.ring)]), { padding: [60, 60] });
-  toast('Two example paddocks are loaded. Use Clear all to start your own.');
+  map.fitBounds(L.latLngBounds(state.paddocks.flatMap(p => p.ring)), { padding: [60, 60] });
+  toast('Example paddocks are loaded. Use Clear all to start your own.');
 }
 updateSnapOut();
 })();
