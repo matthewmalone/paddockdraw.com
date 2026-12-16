@@ -190,6 +190,9 @@ tr[data-seg]{cursor:pointer}
 .sliders output{font:500 12.5px var(--f-mono);color:var(--muted);white-space:nowrap;text-align:right;min-width:5.6rem}
 .dimwrap{position:relative;display:flex;align-items:center}
 .dimtick{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--mid);pointer-events:none}
+.under-l{padding-left:25px;color:var(--muted)}   /* lines up with the checkbox labels above */
+.sliders select{grid-column:2 / 4;width:100%;min-width:0;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:500 13.5px var(--f-ui);cursor:pointer}
+.sliders select:disabled{opacity:.45;cursor:default}
 @media (max-width:400px){.sliders{gap:10px 8px}.sliders output{min-width:5rem}}
 .segc{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .segc button{height:32px;padding:0 12px;border:0;background:var(--panel);font:600 13.5px var(--f-head);cursor:pointer;color:var(--muted)}
@@ -363,6 +366,10 @@ Please enable JavaScript to use it.</p></noscript>
         <input type="range" id="bufM" min="1" max="50" step="1" value="15" aria-label="Visual buffer distance in metres" disabled><output id="bufOut"></output>
         <label class="check"><input type="checkbox" id="dimOn"> Dim imagery</label>
         <div class="dimwrap"><input type="range" id="dimPct" min="-100" max="100" step="5" value="0" aria-label="Fade the map imagery: left towards white, right towards black" disabled><span class="dimtick" aria-hidden="true"></span></div><output id="dimOut"></output>
+        <label class="check"><input type="checkbox" id="seeOn"> Transparency</label>
+        <input type="range" id="seePct" min="0" max="100" step="5" value="50" aria-label="Make the map imagery see-through, so the map chosen below shows through it" disabled><output id="seeOut"></output>
+        <label class="under-l" for="underSel">Underneath</label>
+        <select id="underSel" disabled></select>
       </div>
       <div class="row"><label class="check"><input type="checkbox" id="greyOn"> Greyscale imagery</label></div>
       <div class="row"><label class="check"><input type="checkbox" id="magOn"> Show magnetic north</label></div>
@@ -753,7 +760,7 @@ const state = {
   paddocks: [], selected: null, selNode: null,
   mode: 'view', draft: null,
   snap: true, snapPx: 14, showLengths: true, coord: 'll',
-  layer: 'Google Satellite', fill: false, showAreas: true, showNames: true, buffer: false, bufferM: 15, bearingRef: 'true', bearingFmt: 'dec', llFmt: 'dec', magNorth: false, greyImg: false, dimImg: false, fade: 0, hidden: new Set(), areaUnit: 'ha', lenUnit: 'm', measure: null
+  layer: 'Google Satellite', fill: false, showAreas: true, showNames: true, buffer: false, bufferM: 15, bearingRef: 'true', bearingFmt: 'dec', llFmt: 'dec', magNorth: false, greyImg: false, dimImg: false, fade: 0, seeImg: false, see: 50, under: 'Google Map', hidden: new Set(), areaUnit: 'ha', lenUnit: 'm', measure: null
 };
 let S = null;               // computed stats cache
 let altDown = false;
@@ -903,7 +910,22 @@ const layersCtl = L.control.layers(bases, null, { position: 'topright' }).addTo(
   const t = layersCtl.getContainer().querySelector('.leaflet-control-layers-toggle');
   if (t) { t.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 8 4-8 4-8-4z"/><path d="m4 12 8 4 8-4"/><path d="m4 16 8 4 8-4"/></svg>'; t.setAttribute('aria-label', 'Map layers'); t.title = 'Map layers'; }
 }
-map.on('baselayerchange', e => { state.layer = e.name; save(); });
+// a second map drawn beneath the imagery, showing through when Transparency is on
+const defaultUnder = base => base === 'Google Map' ? 'Google Satellite' : 'Google Map';
+let underLayer = null, underName = '';
+function fillUnderList() {
+  const sel = $('#underSel');
+  if (!bases[state.under] || state.under === state.layer) state.under = defaultUnder(state.layer);
+  sel.replaceChildren(...Object.keys(bases).filter(n => n !== state.layer).map(n => new Option(n, n)));
+  sel.value = state.under;
+}
+map.on('baselayerchange', e => {
+  const prev = state.layer;
+  state.layer = e.name;
+  // the map underneath can't be the imagery itself: swap the two over
+  if (state.under === e.name) state.under = prev !== e.name ? prev : defaultUnder(e.name);
+  fillUnderList(); applyImagery(); save();
+});
 
 map.createPane('bufferPane');
 map.getPane('bufferPane').style.zIndex = 390;          // just below the fences (overlay pane is 400)
@@ -2143,11 +2165,27 @@ function updateBufferOut() {
 $('#bufOn').onchange = e => { state.buffer = e.target.checked; $('#bufM').disabled = !state.buffer; updateBufferOut(); renderBuffer(); save(); };
 $('#bufM').oninput = e => { state.bufferM = Math.min(50, Math.max(1, +e.target.value || 15)); updateBufferOut(); if (bufferLine) updateBufferWeight(); else renderBuffer(); save(); };
 
-/* ----- imagery: greyscale and dimming apply to the map tiles only, never to fences or labels ----- */
+/* ----- imagery: greyscale, transparency and dimming apply to the map tiles only, never to fences or labels ----- */
 const clampFade = v => Math.min(100, Math.max(-100, Math.round((+v || 0) / 5) * 5));
+const clampSee = v => Math.min(100, Math.max(0, Math.round((v == null || !isFinite(+v) ? 50 : +v) / 5) * 5));
 function applyImagery() {
   const tiles = map.getPane('tilePane');
   tiles.style.filter = state.greyImg ? 'grayscale(1)' : '';
+  // transparency: the chosen imagery becomes see-through and the map underneath shows through it
+  const t = state.seeImg ? state.see : 0;
+  const under = t > 0 && bases[state.under] && state.under !== state.layer ? state.under : '';
+  if (under && under !== underName) {
+    if (underLayer) map.removeLayer(underLayer);
+    const b = bases[under];
+    underLayer = L.tileLayer(b._url, Object.assign({}, b.options, { zIndex: 0, opacity: 1 }));   // a copy, drawn below the imagery
+    underName = under;
+  }
+  if (underLayer) {
+    if (under && !map.hasLayer(underLayer)) underLayer.addTo(map);
+    else if (!under && map.hasLayer(underLayer)) map.removeLayer(underLayer);
+  }
+  for (const [n, l] of Object.entries(bases)) l.setOpacity(n === state.layer ? 1 - t / 100 : 1);
+  $('#seeOut').textContent = !state.seeImg ? 'off' : t === 0 ? 'none' : `${t}%`;
   // fading lets the map background show through: black to the right of centre, white to the left
   const f = state.dimImg ? state.fade : 0;
   tiles.style.opacity = f ? String(1 - Math.abs(f) / 100) : '';
@@ -2158,10 +2196,14 @@ $('#greyOn').onchange = e => { state.greyImg = e.target.checked; applyImagery();
 $('#dimOn').onchange = e => { state.dimImg = e.target.checked; $('#dimPct').disabled = !state.dimImg; applyImagery(); save(); };
 $('#dimPct').oninput = e => { state.fade = clampFade(e.target.value); applyImagery(); save(); };
 $('#dimPct').ondblclick = () => { state.fade = 0; $('#dimPct').value = 0; applyImagery(); save(); };
+$('#seeOn').onchange = e => { state.seeImg = e.target.checked; $('#seePct').disabled = $('#underSel').disabled = !state.seeImg; applyImagery(); save(); };
+$('#seePct').oninput = e => { state.see = clampSee(e.target.value); applyImagery(); save(); };
+$('#underSel').onchange = e => { if (bases[e.target.value]) state.under = e.target.value; applyImagery(); save(); };
 
 function syncSettingsUI() {
   $('#snapOn').checked = state.snap; $('#snapPx').value = state.snapPx; $('#snapPx').disabled = !state.snap;
-  $('#greyOn').checked = state.greyImg; $('#dimOn').checked = state.dimImg; $('#dimPct').value = state.fade; $('#dimPct').disabled = !state.dimImg; applyImagery();
+  $('#greyOn').checked = state.greyImg; $('#dimOn').checked = state.dimImg; $('#dimPct').value = state.fade; $('#dimPct').disabled = !state.dimImg;
+  $('#seeOn').checked = state.seeImg; $('#seePct').value = state.see; $('#seePct').disabled = $('#underSel').disabled = !state.seeImg; fillUnderList(); applyImagery();
   $('#bufOn').checked = state.buffer; $('#bufM').value = state.bufferM; $('#bufM').disabled = !state.buffer; updateBufferOut();
   $('#lenOn').checked = state.showLengths; $('#areaOn').checked = state.showAreas; $('#nameOn').checked = state.showNames; $('#fillOn').checked = state.fill;
   document.querySelectorAll('[data-coord]').forEach(x => x.setAttribute('aria-pressed', x.dataset.coord === state.coord));
@@ -2201,7 +2243,7 @@ $('#bSaveProj').onclick = () => {
   const proj = {
     app: 'paddock-draw', version: 1, saved: new Date().toISOString(),
     view: { lat: c.lat, lng: c.lng, zoom: map.getZoom() }, layer: state.layer,
-    settings: { snap: state.snap, snapPx: state.snapPx, showLengths: state.showLengths, coord: state.coord, fillOn: state.fill, areaUnit: state.areaUnit, lenUnit: state.lenUnit, showAreas: state.showAreas, showNames: state.showNames, buffer: state.buffer, bufferM: state.bufferM, brgRef: state.bearingRef, bearingFmt: state.bearingFmt, greyImg: state.greyImg, imgFadeOn: state.dimImg, imgFade: state.fade, llFmt: state.llFmt, magNorth: state.magNorth },
+    settings: { snap: state.snap, snapPx: state.snapPx, showLengths: state.showLengths, coord: state.coord, fillOn: state.fill, areaUnit: state.areaUnit, lenUnit: state.lenUnit, showAreas: state.showAreas, showNames: state.showNames, buffer: state.buffer, bufferM: state.bufferM, brgRef: state.bearingRef, bearingFmt: state.bearingFmt, greyImg: state.greyImg, imgFadeOn: state.dimImg, imgFade: state.fade, imgSeeOn: state.seeImg, imgSee: state.see, imgUnder: state.under, llFmt: state.llFmt, magNorth: state.magNorth },
     hidden: [...state.hidden].filter(id => byId(id)),
     paddocks: state.paddocks.map(P => ({ id: P.id, name: P.name, color: P.color, locked: !!P.locked, ring: P.ring.map(v => v.auto ? { lat: v.lat, lng: v.lng, auto: true } : { lat: v.lat, lng: v.lng }) }))
   };
@@ -2228,7 +2270,7 @@ $('#projIn').onchange = async e => {
   const st = d.settings || {};
   state.snap = st.snap !== false; state.snapPx = Math.min(40, Math.max(4, +st.snapPx || 14));
   state.showLengths = st.showLengths !== false; state.coord = st.coord === 'mga' ? 'mga' : 'll'; state.fill = st.fillOn === true; state.areaUnit = st.areaUnit === 'ac' ? 'ac' : 'ha'; state.lenUnit = st.lenUnit === 'ft' ? 'ft' : 'm'; state.showAreas = st.showAreas !== false; state.showNames = st.showNames !== false; state.buffer = st.buffer === true; state.bufferM = Math.min(50, Math.max(1, Math.round(+st.bufferM) || 15));
-  state.bearingRef = st.brgRef === 'mag' ? 'mag' : 'true'; state.greyImg = st.greyImg === true; state.dimImg = st.imgFadeOn === true; state.fade = clampFade(st.imgFade); state.llFmt = st.llFmt === 'dms' ? 'dms' : 'dec'; state.magNorth = st.magNorth === true; state.bearingFmt = st.bearingFmt === 'dms' ? 'dms' : 'dec';
+  state.bearingRef = st.brgRef === 'mag' ? 'mag' : 'true'; state.greyImg = st.greyImg === true; state.dimImg = st.imgFadeOn === true; state.fade = clampFade(st.imgFade); state.seeImg = st.imgSeeOn === true; state.see = clampSee(st.imgSee); if (bases[st.imgUnder]) state.under = st.imgUnder; state.llFmt = st.llFmt === 'dms' ? 'dms' : 'dec'; state.magNorth = st.magNorth === true; state.bearingFmt = st.bearingFmt === 'dms' ? 'dms' : 'dec';
   state.hidden = new Set((Array.isArray(d.hidden) ? d.hidden : []).filter(id => paddocks.some(P => P.id === id)));
   if (d.layer) setBase(d.layer);
   syncSettingsUI();
@@ -3049,7 +3091,7 @@ function save() {
     localStorage.setItem(STORE, JSON.stringify({
       paddocks: state.paddocks, view: [c.lat, c.lng, map.getZoom()], base: state.layer,
       snap: state.snap, snapPx: state.snapPx, showLengths: state.showLengths, coord: state.coord, fillOn: state.fill, areaUnit: state.areaUnit, lenUnit: state.lenUnit, showAreas: state.showAreas, showNames: state.showNames, buffer: state.buffer, bufferM: state.bufferM,
-      brgRef: state.bearingRef, bearingFmt: state.bearingFmt, hidden: [...state.hidden].filter(id => byId(id)), greyImg: state.greyImg, imgFadeOn: state.dimImg, imgFade: state.fade, llFmt: state.llFmt, magNorth: state.magNorth
+      brgRef: state.bearingRef, bearingFmt: state.bearingFmt, hidden: [...state.hidden].filter(id => byId(id)), greyImg: state.greyImg, imgFadeOn: state.dimImg, imgFade: state.fade, imgSeeOn: state.seeImg, imgSee: state.see, imgUnder: state.under, llFmt: state.llFmt, magNorth: state.magNorth
     }));
   } catch { /* storage unavailable: work continues in memory */ }
 }
@@ -3064,7 +3106,7 @@ function load() {
     snap: d.snap !== false, snapPx: Math.min(40, Math.max(4, +d.snapPx || 14)), showLengths: d.showLengths !== false, coord: d.coord === 'mga' ? 'mga' : 'll',
     fill: d.fillOn === true, areaUnit: d.areaUnit === 'ac' ? 'ac' : 'ha', lenUnit: d.lenUnit === 'ft' ? 'ft' : 'm', showAreas: d.showAreas !== false, showNames: d.showNames !== false,
     buffer: d.buffer === true, bufferM: Math.min(50, Math.max(1, Math.round(+d.bufferM) || 15)),
-    bearingRef: d.brgRef === 'mag' ? 'mag' : 'true', greyImg: d.greyImg === true, dimImg: d.imgFadeOn === true, fade: clampFade(d.imgFade), llFmt: d.llFmt === 'dms' ? 'dms' : 'dec', magNorth: d.magNorth === true, bearingFmt: d.bearingFmt === 'dms' ? 'dms' : 'dec'
+    bearingRef: d.brgRef === 'mag' ? 'mag' : 'true', greyImg: d.greyImg === true, dimImg: d.imgFadeOn === true, fade: clampFade(d.imgFade), seeImg: d.imgSeeOn === true, see: clampSee(d.imgSee), under: bases[d.imgUnder] ? d.imgUnder : state.under, llFmt: d.llFmt === 'dms' ? 'dms' : 'dec', magNorth: d.magNorth === true, bearingFmt: d.bearingFmt === 'dms' ? 'dms' : 'dec'
   });
   const paddocks = sanitizePaddocks(d.paddocks);
   if (!paddocks.length) return false;           // nothing saved: open with the example paddocks
