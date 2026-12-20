@@ -404,16 +404,16 @@ Please enable JavaScript to use it.</p></noscript>
           <button type="button" data-bref="mag" aria-pressed="false">Magnetic</button>
         </div>
       </div>
-      <div class="row seg-row"><span class="seg-l">Lat / lon format</span>
-        <div class="segc" role="group" aria-label="Latitude and longitude format">
-          <button type="button" data-llfmt="dec" aria-pressed="true">Decimal</button>
-          <button type="button" data-llfmt="dms" aria-pressed="false">D° M′ S″</button>
-        </div>
-      </div>
       <div class="row seg-row"><span class="seg-l">Bearing format</span>
         <div class="segc" role="group" aria-label="Bearing format">
           <button type="button" data-bfmt="dec" aria-pressed="true">Decimal</button>
           <button type="button" data-bfmt="dms" aria-pressed="false">D° M′ S″</button>
+        </div>
+      </div>
+      <div class="row seg-row"><span class="seg-l">Lat / lon format</span>
+        <div class="segc" role="group" aria-label="Latitude and longitude format">
+          <button type="button" data-llfmt="dec" aria-pressed="true">Decimal</button>
+          <button type="button" data-llfmt="dms" aria-pressed="false">D° M′ S″</button>
         </div>
       </div>
     </section>
@@ -905,7 +905,7 @@ const fmtMapLen = n => { const v = toLU(n); return (v < 100 ? nf(v, 1) : nf(v, 0
 
 /* ================= map ================= */
 // Example paddocks are centred on open country at 32°34′06.6″S 142°10′06.2″E, about 95 km south-east of Broken Hill NSW.
-const EXAMPLE_CENTRE = [-32.5685, 142.16839];
+const EXAMPLE_CENTRE = [-32.5693, 142.1529];
 const map = L.map('map', { zoomControl: false, maxZoom: 21, center: EXAMPLE_CENTRE, zoom: 14 });
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 const ZoomAll = L.Control.extend({
@@ -1839,7 +1839,7 @@ function renderSide() {
     <div><span class="k">Area</span><span class="v">${fmtArea(t.area)} <small>${areaU()}</small></span></div>
     <div><span class="k">Fence</span><span class="v">${nf(toLU(t.fence), 0)} <small>${LU()}</small></span></div>
     <div><span class="k">Shared</span><span class="v">${nf(toLU(t.shared), 0)} <small>${LU()}</small></span></div>`;
-  $('#sumNote').textContent = t.count ? 'Fence counts each shared fence once. Shared is fence where two paddocks’ fence lines are on top of each other.' : '';
+  $('#sumNote').textContent = t.count ? 'Fence counts shared (overlapping) fence lines once.' : '';
   // overlapping paddocks are counted in both, so the area total is not to be relied on until they are fixed
   const bad = [...S.warn.keys()].map(byId).filter(Boolean);
   $('#totWarn').hidden = !bad.length;
@@ -3567,19 +3567,14 @@ function load() {
   return true;
 }
 
-/** Three example paddocks: North and South are four-sided, East has six sides, and each shares a fence with the
-    other two. No corner is square. Laid out in metres on a plan centred on EXAMPLE_CENTRE. */
+/** The example paddocks shown on a first visit: North, South and East, each sharing fences with the others.
+    Corners are [lat, lng]. */
 function exampleData() {
-  const F = localFrame({ lat: EXAMPLE_CENTRE[0], lng: EXAMPLE_CENTRE[1] });
-  const cx = 1200, cy = 1000;   // plan centre
-  const R = pts => clockwise(pts.map(([x, y]) => fromXY(F, x - cx, y - cy)));
-  // corners shared between paddocks
-  const C = [-150, 1050], N = [1550, 1000], Fn = [1100, 2150], J = [1150, -150];
   return [
-    { name: 'North', pts: [C, [100, 2000], Fn, N] },
-    { name: 'South', pts: [[0, 0], C, N, J] },
-    { name: 'East', pts: [N, Fn, [2200, 1950], [2550, 1050], [2350, 150], J] }
-  ].map((p, i) => ({ id: uid(), name: p.name, color: COLORS[i], ring: R(p.pts) }));
+    { name: 'North', color: '#F2B807', ring: [[-32.56513424058464, 142.1232068538666], [-32.55780908369787, 142.12051391601565], [-32.556687402061705, 142.1648454666138], [-32.56433181282365, 142.16511328593174]] },
+    { name: 'South', color: '#13A8C9', ring: [[-32.582404575556914, 142.12971470241612], [-32.56513424058464, 142.1232068538666], [-32.56433181282365, 142.16511328593174], [-32.57675788074862, 142.1655487291351], [-32.581861122515704, 142.1580219268799]] },
+    { name: 'East', color: '#E2367F', ring: [[-32.56433181282365, 142.16511328593174], [-32.556687402061705, 142.1648454666138], [-32.556175609008, 142.18514932518278], [-32.55991192068359, 142.18528106120095], [-32.57658062033948, 142.17261314392093], [-32.57675788074862, 142.1655487291351]] }
+  ].map(p => ({ id: uid(), name: p.name, color: p.color, ring: clockwise(p.ring.map(([lat, lng]) => ({ lat, lng }))) }));
 }
 function showExamples() {
   state.paddocks = exampleData();
