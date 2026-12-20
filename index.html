@@ -420,7 +420,7 @@ Please enable JavaScript to use it.</p></noscript>
 
     <section>
       <h2>Project file</h2>
-      <p class="hint">Saves paddocks, map view and settings to a file. Opening a file replaces the current map; Undo reverts it.</p>
+      <p class="hint">Saves paddocks, map view and settings to a file. Opening a file replaces the current map. Undo reverts it.</p>
       <div class="exp">
         <button class="btn" id="bSaveProj">Save project file</button>
         <button class="btn" id="bOpenProj">Open project file</button>
@@ -444,19 +444,19 @@ Please enable JavaScript to use it.</p></noscript>
 
     <section class="notes">
       <p><kbd>D</kbd> draw · click to place corners · click the first corner, double-click or <kbd>Enter</kbd> to close · <kbd>Backspace</kbd> removes the last corner · <kbd>Esc</kbd> stops.</p>
-      <p><kbd>M</kbd> measure · click points to measure a distance; click the first point to close it and get an area · double-click or <kbd>Enter</kbd> ends a line · <b>Elevation</b> shows the ground profile along it.</p>
+      <p><kbd>M</kbd> measure · click points to measure a distance. Click the first point to close it and get an area · double-click or <kbd>Enter</kbd> ends a line · <b>Elevation</b> shows the ground profile along it.</p>
       <p>Lock a paddock with the padlock on its card: its corners can't be moved or deleted, and it can't be deleted, merged or cleared until unlocked. Names and colours stay editable. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo.</p>
       <p><kbd>P</kbd> parallel · click a fence to use as the reference, then click other fences to give them the same bearing (or the exact opposite). The end nearer the reference stays put and the other corner moves the shortest distance onto the new line.</p>
       <p><kbd>T</kbd> perpendicular · works the same way, but sets fences at right angles to the reference, measured where they meet it. Switching between Parallel and Perpendicular keeps the reference fence.</p>
-      <p><kbd>Q</kbd> square corner · hover a corner from inside the paddock you want to square; the label shows its angle and a dotted line shows where it will go. Click, and the corner moves the shortest distance to make that angle exactly 90° (or 270° for an inside corner) while its two neighbouring corners stay put. Shared corners move for every paddock that uses them.</p>
+      <p><kbd>Q</kbd> square corner · hover a corner from inside the paddock you want to square. The label shows its angle and a dotted line shows where it will go. Click, and the corner moves the shortest distance to make that angle exactly 90° (or 270° for an inside corner) while its two neighbouring corners stay put. Shared corners move for every paddock that uses them.</p>
       <p><kbd>J</kbd> merge · click the fence between two paddocks, or click two paddocks in turn, to join them into one. The fences they share are removed and the merged paddock keeps the larger one’s name and colour. A paddock drawn inside another can be merged into it. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes a merge.</p>
-      <p><kbd>L</kbd> match length · click a fence to use as the reference, then hover another fence near the corner you want to move (a ring marks it) and click; that corner slides along the fence, keeping its bearing, until the fence is the same length.</p>
+      <p><kbd>L</kbd> match length · click a fence to use as the reference, then hover another fence near the corner you want to move (a ring marks it) and click. That corner slides along the fence, keeping its bearing, until the fence is the same length.</p>
       <p><kbd>Z</kbd> zooms to all visible paddocks. The eye on a paddock's card hides it on the map (it still counts in totals and exports).</p>
-      <p>Magnetic bearings and the magnetic north indicator use the World Magnetic Model (WMM 2025) for today's date. One declination is worked out for the middle of all your paddocks and used for every bearing, so parallel fences read the same; it follows your paddocks, not wherever the map is showing. If your paddocks are so far apart that the declination differs between them by more than 0.05°, each paddock uses its own, and the indicator shows the value at the map centre (as it does when there are no paddocks). WMM 2025 is valid until the end of 2029; from 2030 the page needs updating to WMM 2030, and until then magnetic bearings will slowly lose accuracy. True bearings are not affected.</p>
+      <p>Magnetic bearings and the magnetic north indicator use the World Magnetic Model (WMM 2025) for today's date. One declination is worked out for the middle of all your paddocks and used for every bearing, so parallel fences read the same. It follows your paddocks, not wherever the map is showing. If your paddocks are so far apart that the declination differs between them by more than 0.05°, each paddock uses its own, and the indicator shows the value at the map centre (as it does when there are no paddocks). WMM 2025 is valid until the end of 2029. From 2030 the page needs updating to WMM 2030, and until then magnetic bearings will slowly lose accuracy. True bearings are not affected.</p>
       <p>Undo history is kept in this browser (up to the last 40 changes), so a change can still be undone after closing and reopening the page. Clearing your browser data removes it.</p>
       <p><kbd>E</kbd> edit · drag a corner to move it (shared corners move together) · drag a small midpoint dot to add a corner · right-click or <kbd>Delete</kbd> removes a corner · hold <kbd>Alt</kbd> while dragging to separate a shared corner from the selected paddock.</p>
       <p>Elevation profiles use SRTM 30 m satellite elevation data (Open Topo Data), falling back to Copernicus 90 m (Open-Meteo). They show the lie of the land well, but individual heights can be out by a few metres, so they are for planning, not survey levels.</p>
-      <p>Lengths and bearings are on the WGS84 ellipsoid (Vincenty), bearings are true. MGA coordinates use GRS80; GDA2020 and WGS84 positions agree to within about 1–2 m, which is less than typical imagery error.</p>
+      <p>Lengths and bearings are on the WGS84 ellipsoid (Vincenty), bearings are true. MGA coordinates use GRS80. GDA2020 and WGS84 positions agree to within about 1–2 m, which is less than typical imagery error.</p>
     </section>
   </aside>
 </div>
@@ -1241,18 +1241,21 @@ function computeAll() {
   for (const P of state.paddocks) { const st = per.get(P.id); st.gross = st.area; st.children = []; st.parent = parent.get(P.id) || null; }
   for (const [cid, pid] of parent) per.get(pid).children.push(cid);
   const isAncestor = (anc, id) => { for (let p = parent.get(id), d = 0; p && d < 50; p = parent.get(p), d++) if (p === anc) return true; return false; };
-  // Which paddocks' own ground (net area) lies either side of each fence. A paddock's outline fence that a paddock inside
-  // it runs along borders the inside paddock, not it; an inside paddock's own fence borders the paddock around it.
+  // A shared fence is one where two paddock outlines lie on top of each other (drawn with two-colour dashes).
+  // Separately, nb lists the paddocks whose own ground (net area) lies either side of each fence, for net perimeters:
+  // a paddock's outline fence that a paddock inside it runs along borders the inside paddock, not it, and an inside
+  // paddock's own fence borders the paddock around it.
   let fence = 0, shared = 0, area = 0;
   for (const E of edges.values()) {
     const ids = [...new Set(E.owners.map(o => o.pid))];
+    E.ids = ids;
     const covered = ids.filter(id => ids.some(o => o !== id && isAncestor(id, o)));
     const nb = ids.filter(id => !covered.includes(id));
     if (nb.length === 1 && !covered.length && parent.get(nb[0])) nb.push(parent.get(nb[0]));
     E.nb = nb;
     fence += E.len;
-    if (nb.length > 1) shared += E.len;
-    for (const id of nb) { const st = per.get(id); st.netPerim += E.len; if (nb.length > 1) st.sharedLen += E.len; }
+    if (ids.length > 1) { shared += E.len; for (const id of ids) per.get(id).sharedLen += E.len; }
+    for (const id of nb) per.get(id).netPerim += E.len;
   }
   for (const P of state.paddocks) {
     const st = per.get(P.id);
@@ -1267,7 +1270,7 @@ function computeAll() {
       for (const c of kids) { const q = toXY(F, c.centroid); x -= c.gross * q[0]; y -= c.gross * q[1]; }
       st.netCentroid = fromXY(F, x / st.area, y / st.area);
     }
-    for (const s of st.segs) s.sharedIds = edges.get(s.ek).nb.filter(id => id !== P.id);
+    for (const s of st.segs) s.sharedIds = edges.get(s.ek).ids.filter(id => id !== P.id);
   }
   // MGA / UTM: one zone and hemisphere for the whole map (as for a property), from the middle of all corners; a paddock far
   // outside that zone (more than 1.5° of longitude beyond its edge) or in the other hemisphere uses its own instead
@@ -1379,8 +1382,9 @@ function render() {
   renderBuffer();
   // shared fences: alternating dashes in the two paddocks' colours
   sharedLines = [];
+  // two-colour dashes only where two paddock outlines run along the same fence, never on a fence inside a paddock
   for (const E of S.edges.values()) {
-    const ids = E.nb.filter(id => !isHidden(id));
+    const ids = E.ids.filter(id => !isHidden(id));
     if (ids.length < 2) continue;
     const A = byId(ids[0]), B = byId(ids[1]);
     const w = ids.includes(state.selected) ? 3 : 2;
@@ -1597,7 +1601,7 @@ function deleteNode() {
   const blocked = owners.filter(P => P.locked).map(P => P.name + ' is locked')
     .concat(owners.filter(P => !P.locked && P.ring.length <= 3).map(P => P.name + ' needs at least 3 corners'));
   if (blocked.length) {
-    toast(`Corner kept: ${blocked.join('; ')}.${owners.length > 1 ? ' Hold Alt and drag it to separate it from the selected paddock first.' : ''}`);
+    toast(`Corner kept. ${blocked.join('. ')}.${owners.length > 1 ? ' Hold Alt and drag it to separate it from the selected paddock first.' : ''}`);
     return;
   }
   if (!owners.length) { state.selNode = null; return; }
@@ -1835,7 +1839,7 @@ function renderSide() {
     <div><span class="k">Area</span><span class="v">${fmtArea(t.area)} <small>${areaU()}</small></span></div>
     <div><span class="k">Fence</span><span class="v">${nf(toLU(t.fence), 0)} <small>${LU()}</small></span></div>
     <div><span class="k">Shared</span><span class="v">${nf(toLU(t.shared), 0)} <small>${LU()}</small></span></div>`;
-  $('#sumNote').textContent = t.count ? 'Fence counts each shared fence once. Shared is fence between two paddocks (including a paddock and one inside it).' : '';
+  $('#sumNote').textContent = t.count ? 'Fence counts each shared fence once. Shared is fence where two paddocks’ fence lines are on top of each other.' : '';
   // overlapping paddocks are counted in both, so the area total is not to be relied on until they are fixed
   const bad = [...S.warn.keys()].map(byId).filter(Boolean);
   $('#totWarn').hidden = !bad.length;
@@ -1862,7 +1866,7 @@ function renderSide() {
         <button class="ey" data-act="eye" aria-pressed="${isHidden(P.id)}" title="${isHidden(P.id) ? 'Hidden on the map. Click to show.' : 'Hide on the map'}" aria-label="${isHidden(P.id) ? 'Show' : 'Hide'} ${esc(P.name)}">${isHidden(P.id) ? EYE_OFF_SVG : EYE_SVG}</button>
         <button class="lk" data-act="lock" aria-pressed="${!!P.locked}" title="${P.locked ? 'Locked: corners can’t be moved or deleted. Click to unlock.' : 'Lock this paddock against changes'}" aria-label="${P.locked ? 'Unlock' : 'Lock'} ${esc(P.name)}">${P.locked ? LOCK_SVG : OPEN_SVG}</button></div>`;
     const w = S.warn.get(P.id);
-    const warnLine = w ? `<p class="warn">Check: ${esc(w.join('; '))}</p>` : '';
+    const warnLine = w ? `<p class="warn">Check: ${esc(w.join(', '))}</p>` : '';
     const nestBits = [];
     if (st.parent) nestBits.push(`Inside ${esc(byId(st.parent).name)}`);
     if (st.children.length) nestBits.push(`Excludes ${st.children.map(c => esc(byId(c).name)).join(', ')} · outline ${fmtArea(st.gross)} ${areaU()}, ${fmtM(st.perim)} ${LU()}`);
@@ -2020,7 +2024,7 @@ const csv = rows => '\ufeff' + rows.map(r => r.map(csvq).join(',')).join('\r\n')
 const stamp = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /** A row in the order of the header, from named values (anything not given is left blank). */
 const rowOf = (hdr, o) => hdr.map(h => o[h] == null ? '' : o[h]);
-const warnText = id => (S.warn.get(id) || []).join('; ');
+const warnText = id => (S.warn.get(id) || []).join(', ');
 const lat7 = v => v.toFixed(7), lng7 = v => lng180(v).toFixed(7);
 
 function fenceRows() {
@@ -2029,7 +2033,7 @@ function fenceRows() {
   for (const P of state.paddocks) {
     const st = S.per.get(P.id), dc = st.decl;
     st.segs.forEach((s, i, a) => rows.push([P.name, 'F' + (i + 1), 'C' + (i + 1), 'C' + ((i + 1) % a.length + 1),
-      lat7(s.a.lat), lng7(s.a.lng), lat7(s.b.lat), lng7(s.b.lng), s.d.toFixed(2), (s.d / FT).toFixed(2), fmtBrg(s.brg), dmsStr(s.brg), fmtBrg(norm360(s.brg - dc)), dmsStr(s.brg - dc), dc.toFixed(4), s.shared.join('; '), model, P.id, s.sharedIds.join('; ')]));
+      lat7(s.a.lat), lng7(s.a.lng), lat7(s.b.lat), lng7(s.b.lng), s.d.toFixed(2), (s.d / FT).toFixed(2), fmtBrg(s.brg), dmsStr(s.brg), fmtBrg(norm360(s.brg - dc)), dmsStr(s.brg - dc), dc.toFixed(4), s.shared.join(', '), model, P.id, s.sharedIds.join(', ')]));
   }
   return rows;
 }
@@ -2050,13 +2054,13 @@ function paddockRows() {
   for (const P of state.paddocks) {
     const st = S.per.get(P.id);
     rows.push(rowOf(hdr, { paddock: P.name, area_ha: (st.area / 1e4).toFixed(4), area_ac: (st.area / SQM_PER_ACRE).toFixed(4), gross_area_ha: (st.gross / 1e4).toFixed(4),
-      inside_paddock: st.parent ? byId(st.parent).name : '', excludes: st.children.map(c => byId(c).name).join('; '),
+      inside_paddock: st.parent ? byId(st.parent).name : '', excludes: st.children.map(c => byId(c).name).join(', '),
       perimeter_m: st.netPerim.toFixed(2), perimeter_ft: (st.netPerim / FT).toFixed(2), corners: P.ring.length, shared_fence_m: st.sharedLen.toFixed(2),
       centroid_lat: lat7(st.netCentroid.lat), centroid_lon: lng7(st.netCentroid.lng), outline_perimeter_m: st.perim.toFixed(2), check: warnText(P.id), paddock_id: P.id }));
   }
   rows.push([]);
   // totals in the same columns: lengths under the length columns (unique fence length, each shared fence once)
-  rows.push(rowOf(hdr, { paddock: 'TOTAL (net areas; perimeter columns: unique fence length, shared fences once)', area_ha: (S.total.area / 1e4).toFixed(4), area_ac: (S.total.area / SQM_PER_ACRE).toFixed(4),
+  rows.push(rowOf(hdr, { paddock: 'TOTAL (net areas. Perimeter columns hold the unique fence length, with shared fences counted once.)', area_ha: (S.total.area / 1e4).toFixed(4), area_ac: (S.total.area / SQM_PER_ACRE).toFixed(4),
     perimeter_m: S.total.fence.toFixed(2), perimeter_ft: (S.total.fence / FT).toFixed(2), corners: state.paddocks.reduce((a, P) => a + P.ring.length, 0), shared_fence_m: S.total.shared.toFixed(2),
     check: S.warn.size ? 'Totals not reliable: some paddocks overlap or have invalid boundaries' : '' }));
   return rows;
@@ -2153,7 +2157,7 @@ function geojson() {
       geometry: polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : { type: 'MultiPolygon', coordinates: polys } });
   }
   for (const E of S.edges.values()) feats.push({ type: 'Feature',
-    properties: { kind: 'fence', length_m: +E.len.toFixed(2), length_ft: +(E.len / FT).toFixed(2), paddocks: E.nb.map(id => byId(id).name).join('; '), paddock_ids: E.nb.join('; ') },
+    properties: { kind: 'fence', length_m: +E.len.toFixed(2), length_ft: +(E.len / FT).toFixed(2), paddocks: E.ids.map(id => byId(id).name).join(', '), paddock_ids: E.ids.join(', ') },
     geometry: { type: 'LineString', coordinates: [[E.a.lng, E.a.lat], [E.b.lng, E.b.lat]] } });
   return JSON.stringify({ type: 'FeatureCollection', features: feats }, null, 1);
 }
@@ -2177,7 +2181,7 @@ function paddockTSV(P) {
   const st = S.per.get(P.id), T = cellText;
   const lines = [`${T(P.name)}\t${fmtArea(st.area)} ${areaU()}${st.children.length ? ` net (gross ${fmtArea(st.gross)} ${areaU()})` : ''}\tperimeter ${toLU(st.netPerim).toFixed(2)} ${LU()}`, '',
     `Fence\tFrom\tTo\tLength ${LU()}\tBearing ${brgRefLabel()}${state.bearingRef === 'mag' ? ` (declination ${fmtDecl(st.decl)})` : ''}\tShared with`];
-  st.segs.forEach((s, i, a) => lines.push(`F${i + 1}\tC${i + 1}\tC${(i + 1) % a.length + 1}\t${toLU(s.d).toFixed(2)}\t${fmtBearing(shownBrg(s.brg, st.decl))}\t${s.shared.map(T).join('; ')}`));
+  st.segs.forEach((s, i, a) => lines.push(`F${i + 1}\tC${i + 1}\tC${(i + 1) % a.length + 1}\t${toLU(s.d).toFixed(2)}\t${fmtBearing(shownBrg(s.brg, st.decl))}\t${s.shared.map(T).join(', ')}`));
   lines.push('', `Corner\tLatitude\tLongitude\tEasting\tNorthing (zone ${st.zone}${st.south ? 'S' : 'N'})`);
   P.ring.forEach((v, i) => { const u = toUTM(v.lat, v.lng, st.zone, st.south); lines.push(`C${i + 1}\t${fmtLat(v.lat)}\t${fmtLng(v.lng)}\t${u.ok ? u.E.toFixed(3) : ''}\t${u.ok ? u.N.toFixed(3) : ''}`); });
   return lines.join('\n');
@@ -2299,7 +2303,7 @@ $('#bClear').onclick = e => {
   pushUndo();
   state.paddocks = kept; state.selected = null; state.selNode = null;
   cleanup(); render(); save();
-  toast(kept.length ? `Cleared. ${kept.length} locked paddock${kept.length > 1 ? 's were' : ' was'} kept; unlock to remove. Undo is available.` : 'All paddocks cleared. Undo is available.');
+  toast(kept.length ? `Cleared. ${kept.length} locked paddock${kept.length > 1 ? 's were' : ' was'} kept. Unlock them to remove them. Undo is available.` : 'All paddocks cleared. Undo is available.');
 };
 
 /* ================= controls ================= */
@@ -2961,11 +2965,11 @@ function sharedFenceAt(latlng) {
   const f = nearestFence(latlng);
   if (!f) return null;
   const E = S.edges.get(edgeKey(f.a, f.b));
-  const ids = E ? E.nb.filter(id => !isHidden(id)) : [];
+  const ids = E ? E.ids.filter(id => !isHidden(id)) : [];
   return ids.length === 2 ? { a: f.a, b: f.b, ids } : null;
 }
 const sharedBetween = (id1, id2) => [...S.edges.values()]
-  .filter(E => E.nb.includes(id1) && E.nb.includes(id2)).map(E => [E.a, E.b]);
+  .filter(E => E.ids.includes(id1) && E.ids.includes(id2)).map(E => [E.a, E.b]);
 /** Outline of two side-by-side paddocks: every fence of both, less the fences they share.
     Returns { rings, ends } with the largest ring first (any others are areas the two enclose), or { error }. */
 function unionRings(R1, R2) {
@@ -3008,8 +3012,8 @@ function mergePaddocks(id1, id2) {
   const fail = why => toast(`${small.name} and ${big.name} were not merged: ${why}.`);
   // a merged outline is only trustworthy if both paddocks are valid shapes: overlapping or self-crossing paddocks would
   // give a boundary that crosses itself
-  const probs = [P1, P2].filter(P => S.warn.has(P.id)).map(P => `${P.name}: ${S.warn.get(P.id)[0]}`);
-  if (probs.length) { fail(`fix ${probs.join('; ')} first`); return; }
+  const probs = [P1, P2].filter(P => S.warn.has(P.id)).map(P => P.name);
+  if (probs.length) { fail(`fix the problem shown on ${probs.join(' and ')} first`); return; }
   let ring;
   if (parentOf(small.id) === big.id) {
     ring = big.ring;   // small lies inside big, so removing it is the merge
