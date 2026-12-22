@@ -8,7 +8,7 @@
   gtag('js', new Date());
 </script>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paddock Draw – Paddock &amp; Fence Line Mapping Tool</title>
 <meta name="description" content="Free online paddock and fence mapping tool. Draw paddocks on satellite maps, measure fence lengths, bearings and areas in hectares or acres, and export coordinates to CSV, KML and GeoJSON.">
 <meta name="keywords" content="paddock map, fence line calculator, farm mapping, paddock area, fence length, property boundary map, hectares, acres, KML, GeoJSON">
@@ -36,7 +36,8 @@
  "offers":{"@type":"Offer","price":"0","priceCurrency":"AUD"},
  "featureList":["Draw paddocks on satellite and street maps","Fence lengths and true bearings","Paddock areas in hectares or acres","Shared fences and nested paddocks","Elevation profiles along fences","Export to CSV, KML and GeoJSON"]}
 </script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<!-- ?v= is the MD5 of the file. Change it whenever the file changes, so browsers fetch the new one -->
+<link rel="stylesheet" href="leaflet.css?v=c02c12fe5e21d2493070649584ca38b7">
 <style>
 /* Layout: full-height map with a field-book side panel; panel drops below the map on phones. */
 :root{
@@ -51,6 +52,7 @@
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--f-ui);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
+::placeholder{color:var(--muted);opacity:1}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 [hidden]{display:none!important}
 
@@ -63,6 +65,11 @@ button,input{font:inherit;color:inherit}
   .app{grid-template-columns:minmax(0,1fr);grid-template-rows:58% 42%}
   .side{border-left:0;border-top:1px solid var(--line)}
   .side > section{padding:14px 16px}
+}
+/* a phone on its side: panel beside the map, as there is no height to share */
+@media (max-width:960px) and (max-height:500px) and (orientation:landscape){
+  .app{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr)}
+  .side{border-left:1px solid var(--line);border-top:0}
 }
 
 /* ---------- map toolbar ---------- */
@@ -87,20 +94,20 @@ button,input{font:inherit;color:inherit}
 .tools.tc1 #bUndo,.tools.tc1 #bRedo,.tools.tc2 .tool{padding:0 10px}
 @media (max-width:820px){.tool span,.tool kbd{display:none}.tool{padding:0 10px}}
 
-.banner{position:absolute;z-index:800;left:50%;bottom:30px;transform:translateX(-50%);display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:8px 12px;width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--panel);padding:8px 8px 8px 14px;border-radius:10px;box-shadow:0 4px 16px rgb(0 0 0/.3);font-size:14px}
+.banner{position:absolute;z-index:800;left:12px;right:62px;bottom:30px;margin:0 auto;display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:8px 12px;width:-moz-max-content;width:max-content;max-width:calc(100% - 74px);background:var(--ink);color:var(--panel);padding:8px 8px 8px 14px;border-radius:10px;box-shadow:0 4px 16px rgb(0 0 0/.3);font-size:14px}
 .banner .msg{min-width:0}
 .banner .msg b{font-family:var(--f-mono);font-weight:500}
 .banner .acts{display:flex;gap:6px}
-.banner button{height:32px;padding:0 11px;border-radius:7px;border:1px solid color-mix(in srgb,var(--panel) 30%,transparent);background:transparent;color:var(--panel);font:600 14px var(--f-head);cursor:pointer}
+.banner button{height:32px;padding:0 11px;border-radius:7px;border:1px solid rgb(255 255 255/.3);background:transparent;color:var(--panel);font:600 14px var(--f-head);cursor:pointer}
 .banner button.go{background:var(--panel);border-color:var(--panel);color:var(--ink)}
 .profile{position:absolute;z-index:1001;left:12px;right:62px;bottom:24px;height:236px;display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 18px rgb(0 0 0/.18);padding:10px 12px 6px}
-.pf-h{display:flex;align-items:flex-start;gap:6px 16px;flex-wrap:wrap}
+.pf-h{padding-right:40px;display:flex;align-items:flex-start;gap:6px 16px;flex-wrap:wrap}
 .pf-t{min-width:0;flex:1 1 180px}
 .pf-t b{display:block;font:700 15px/1.2 var(--f-head);letter-spacing:.01em}
 .pf-t span{display:block;font-size:12px;color:var(--muted)}
 .pf-stats{display:flex;flex-wrap:wrap;gap:2px 16px}
 .pf-stats b{display:block;font:500 13px var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
-.pf-x{flex:none;width:30px;height:30px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font-size:19px;line-height:1;cursor:pointer}
+.pf-x{position:absolute;top:10px;right:12px;width:30px;height:30px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font-size:19px;line-height:1;cursor:pointer}
 .pf-c{position:relative;flex:1;min-height:0}
 .pf-c svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .pf-msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center;padding:0 16px}
@@ -115,13 +122,15 @@ button,input{font:inherit;color:inherit}
 .pf-hit{fill:transparent;cursor:crosshair;touch-action:none}
 .pf-tip{position:absolute;top:0;transform:translate(-50%,-110%);pointer-events:none;background:var(--ink);color:var(--panel);font:500 12px/1.35 var(--f-mono);padding:4px 8px;border-radius:5px;white-space:nowrap;z-index:2}
 .mapwrap.pf-open .banner{bottom:276px}
+@media (max-width:1100px){.mapwrap.busy .northctl{display:none}}   /* the bar needs the room on small screens */
 @media (max-width:820px){
   .profile{left:8px;right:8px;bottom:8px;height:210px;padding:8px 10px 4px}
   .pf-stats .opt{display:none}
+  .banner{left:8px;right:56px;max-width:calc(100% - 64px);bottom:26px;gap:6px 10px;padding:7px 8px;font-size:13.5px}
   .mapwrap.pf-open .banner{bottom:226px}
 }
 tr[data-seg]{cursor:pointer}
-.toast{position:absolute;z-index:900;left:50%;top:62px;transform:translateX(-50%);background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:8px 14px;border-radius:8px;box-shadow:0 4px 14px rgb(0 0 0/.2);font-size:14px;max-width:calc(100% - 32px)}
+.toast{position:absolute;z-index:900;left:16px;right:16px;top:62px;margin:0 auto;width:-moz-max-content;width:max-content;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:8px 14px;border-radius:8px;box-shadow:0 4px 14px rgb(0 0 0/.2);font-size:14px;max-width:calc(100% - 32px);pointer-events:none}   /* taps and clicks go through to the map */
 .tools.tr2 ~ .toast{top:106px}   /* below a two-row toolbar */
 
 /* ---------- map overlays (fixed colours: they sit on imagery in both themes) ---------- */
@@ -160,7 +169,7 @@ tr[data-seg]{cursor:pointer}
 .head h1{margin:0 0 2px;font:700 24px/1.1 var(--f-head);letter-spacing:.01em;text-wrap:balance}
 .search{display:flex;gap:6px}
 .search .btn{flex:none}
-.search input{flex:1;min-width:0;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.search input{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
 .btn{min-height:36px;padding:6px 12px;line-height:1.2;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--panel);font:600 13.5px var(--f-head);cursor:pointer}
 .btn:hover{border-color:var(--muted)}
 .btn.danger{color:var(--danger)}
@@ -210,6 +219,7 @@ h2{margin:0;font:700 16px var(--f-head);text-transform:uppercase;letter-spacing:
 #list.tight .card-h .meta{order:9;flex-basis:100%;margin:-8px 0 0;padding-left:42px}
 .sw{width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer;flex:none}
 .sw::-webkit-color-swatch-wrapper{padding:2px}.sw::-webkit-color-swatch{border:0;border-radius:4px}
+.sw::-moz-color-swatch{border:2px solid var(--panel);border-radius:6px}   /* Firefox */
 .nm{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid transparent;border-radius:6px;background:transparent;font:600 16px var(--f-head);letter-spacing:.01em}
 .nm:hover,.nm:focus{border-color:var(--line);background:var(--panel)}
 .meta{font:500 13px var(--f-mono);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -250,6 +260,8 @@ tr[data-seg]:hover td,tr[data-cor]:hover td{background:var(--soft)}
 .notes{font-size:13px;color:var(--muted);display:grid;gap:6px}
 .notes p{margin:0}
 .notes kbd{font:500 11.5px var(--f-mono);padding:0 4px;border:1px solid var(--line);border-radius:4px;background:var(--soft);color:var(--ink)}
+/* iPhones and iPads zoom the page in when a field with text under 16px is tapped */
+@media (pointer:coarse){.search input,.nm,.sliders select{font-size:16px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -259,7 +271,7 @@ measuring fence lengths, bearings and areas (hectares or acres), and exporting c
 Please enable JavaScript to use it.</p></noscript>
 <div class="app">
   <div class="mapwrap">
-    <div id="map" aria-label="Map"></div>
+    <div id="map" role="region" aria-label="Map"></div>
     <div class="tools" id="tools">
       <div class="trow">
         <div class="tgroup" role="group" aria-label="Draw, edit and merge">
@@ -445,23 +457,23 @@ Please enable JavaScript to use it.</p></noscript>
     <section class="notes">
       <p><kbd>D</kbd> draw · click to place corners · click the first corner, double-click or <kbd>Enter</kbd> to close · <kbd>Backspace</kbd> removes the last corner · <kbd>Esc</kbd> stops.</p>
       <p><kbd>M</kbd> measure · click points to measure a distance. Click the first point to close it and get an area · double-click or <kbd>Enter</kbd> ends a line · <b>Elevation</b> shows the ground profile along it.</p>
-      <p>Lock a paddock with the padlock on its card: its corners can't be moved or deleted, and it can't be deleted, merged or cleared until unlocked. Names and colours stay editable. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo.</p>
+      <p>Lock a paddock with the padlock on its card: its corners can't be moved or deleted, and it can't be deleted, merged or cleared until unlocked. Names and colours stay editable. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo. On a Mac use <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>.</p>
       <p><kbd>P</kbd> parallel · click a fence to use as the reference, then click other fences to give them the same bearing (or the exact opposite). The end nearer the reference stays put and the other corner moves the shortest distance onto the new line.</p>
       <p><kbd>T</kbd> perpendicular · works the same way, but sets fences at right angles to the reference, measured where they meet it. Switching between Parallel and Perpendicular keeps the reference fence.</p>
       <p><kbd>Q</kbd> square corner · hover a corner from inside the paddock you want to square. The label shows its angle and a dotted line shows where it will go. Click, and the corner moves the shortest distance to make that angle exactly 90° (or 270° for an inside corner) while its two neighbouring corners stay put. Shared corners move for every paddock that uses them.</p>
       <p><kbd>J</kbd> merge · click the fence between two paddocks, or click two paddocks in turn, to join them into one. The fences they share are removed and the merged paddock keeps the larger one’s name and colour. A paddock drawn inside another can be merged into it. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes a merge.</p>
       <p><kbd>L</kbd> match length · click a fence to use as the reference, then hover another fence near the corner you want to move (a ring marks it) and click. That corner slides along the fence, keeping its bearing, until the fence is the same length.</p>
-      <p><kbd>Z</kbd> zooms to all visible paddocks. The eye on a paddock's card hides it on the map (it still counts in totals and exports).</p>
+      <p><kbd>Z</kbd> zooms to all visible paddocks · <kbd>F</kbd> turns the paddock fill on or off. The eye on a paddock's card hides it on the map (it still counts in totals and exports).</p>
       <p>Magnetic bearings and the magnetic north indicator use the World Magnetic Model (WMM 2025) for today's date. One declination is worked out for the middle of all your paddocks and used for every bearing, so parallel fences read the same. It follows your paddocks, not wherever the map is showing. If your paddocks are so far apart that the declination differs between them by more than 0.05°, each paddock uses its own, and the indicator shows the value at the map centre (as it does when there are no paddocks). WMM 2025 is valid until the end of 2029. From 2030 the page needs updating to WMM 2030, and until then magnetic bearings will slowly lose accuracy. True bearings are not affected.</p>
       <p>Undo history is kept in this browser (up to the last 40 changes), so a change can still be undone after closing and reopening the page. Clearing your browser data removes it.</p>
-      <p><kbd>E</kbd> edit · drag a corner to move it (shared corners move together) · drag a small midpoint dot to add a corner · right-click or <kbd>Delete</kbd> removes a corner · hold <kbd>Alt</kbd> while dragging to separate a shared corner from the selected paddock.</p>
-      <p>Elevation profiles use SRTM 30 m satellite elevation data (Open Topo Data), falling back to Copernicus 90 m (Open-Meteo). They show the lie of the land well, but individual heights can be out by a few metres, so they are for planning, not survey levels.</p>
-      <p>Lengths and bearings are on the WGS84 ellipsoid (Vincenty), bearings are true. MGA coordinates use GRS80. GDA2020 and WGS84 positions agree to within about 1–2 m, which is less than typical imagery error.</p>
+      <p><kbd>E</kbd> edit · drag a corner to move it (shared corners move together) · drag a small midpoint dot to add a corner · right-click, long-press or <kbd>Delete</kbd> removes a corner · hold <kbd>Alt</kbd> (<kbd>Option</kbd> on a Mac) while dragging to separate a shared corner from the selected paddock.</p>
+      <p>Elevation profiles use the Copernicus 90 m elevation model (Open-Meteo). Heights are smoothed over about 90 m and can be out by several metres, so small banks and gullies do not show. Use them for planning, not survey levels. The steepest grade is measured over at least 90 m.</p>
+      <p>Lengths and true bearings are on the WGS84 ellipsoid (Vincenty). MGA coordinates use GRS80. GDA2020 and WGS84 positions were the same at the start of 2020 and move apart by about 7 cm a year, which is less than typical imagery error.</p>
     </section>
   </aside>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script src="leaflet.min.js?v=81345810a623f85071cc0e74053d8f93"></script>
 <script>
 (() => {
 'use strict';
@@ -826,7 +838,7 @@ function wmmDeclination(lat, lon, year) {
 // GEO-END
 
 if (typeof L === 'undefined') {
-  document.getElementById('map').innerHTML = '<p style="padding:24px">The map library could not load. Check your internet connection and reload.</p>';
+  document.getElementById('map').innerHTML = '<p style="padding:120px 24px 24px">The map could not load because leaflet.min.js is missing. Keep it and leaflet.css in the same folder as this page, then reload.</p>';
   return;
 }
 
@@ -871,7 +883,7 @@ const fmtBrg = b => { let v = +(((b % 360) + 360) % 360).toFixed(4); if (v >= 36
 /* Bearings: stored and computed as true bearings; shown as magnetic (true minus declination) when chosen. */
 /** Today as a decimal year (worked out each time, so a page left open past midnight or New Year stays right). */
 const decYear = () => { const y = new Date().getUTCFullYear(), a = Date.UTC(y, 0, 1), b = Date.UTC(y + 1, 0, 1); return y + (Date.now() - a) / (b - a); };
-const WMM_TXT = () => `WMM 2025 for ${new Date().toISOString().slice(0, 10)}`;
+const WMM_TXT = () => `WMM 2025 for ${stamp()}`;
 const wmmExpired = () => decYear() >= 2030;
 /** One declination for the whole map (at the middle of all paddocks), so parallel fences show identical magnetic bearings. */
 function mapDeclination() {
@@ -904,7 +916,7 @@ const fmtDecl = d => `${nf(Math.abs(d), 2)}° ${d >= 0 ? 'E' : 'W'}`;
 const fmtMapLen = n => { const v = toLU(n); return (v < 100 ? nf(v, 1) : nf(v, 0)) + ' ' + LU(); };
 
 /* ================= map ================= */
-// Example paddocks are centred on open country at 32°34′06.6″S 142°10′06.2″E, about 95 km south-east of Broken Hill NSW.
+// The example paddocks are on open country about 95 km south-east of Broken Hill NSW.
 const EXAMPLE_CENTRE = [-32.5693, 142.1529];
 const map = L.map('map', { zoomControl: false, maxZoom: 21, center: EXAMPLE_CENTRE, zoom: 14 });
 L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -1080,7 +1092,7 @@ function moveCorner(from, to) {
   return true;
 }
 /** Keep all paddocks on one side of 180° longitude: corners are stored within half a turn of the first paddock's first
-    corner, so paddocks crossing 180° keep their shape, length, area and shared fences. Shown and exported as −180…180. */
+    corner, so paddocks crossing 180° keep their shape, length, area and shared fences. Shown as −180…180. */
 function unwrapLngs() {
   const P0 = state.paddocks[0]; if (!P0) return;
   const ref = lng180(P0.ring[0].lng);
@@ -1182,7 +1194,7 @@ function cleanup() {
     if (out.length < 3) { removed.push(P.name); return false; }
     return true;
   });
-  if (removed.length) toast(`${removed.join(', ')} collapsed to fewer than 3 corners and was removed`);
+  if (removed.length) toast(`${removed.join(', ')} collapsed to fewer than 3 corners and ${removed.length > 1 ? 'were' : 'was'} removed`);
   if (state.selected && !byId(state.selected)) state.selected = null;
 }
 
@@ -1352,6 +1364,9 @@ function checkGeometry() {
 
 /* ================= rendering ================= */
 let lastWarnKey = '', viewRestored = false, sharedLines = [];
+// Safari (and every browser on an iPhone or iPad) does not draw the CSS shadow behind the fence lines (path.pdk), which
+// keeps them clear on bright imagery, so it gets a dark line underneath instead
+const halo = w => ({ color: '#000', weight: w + 2.5, opacity: 0.35, fill: false, interactive: false });
 const fillRings = P => { const st = S && S.per.get(P.id); return [P.ring, ...((st && st.children) || []).map(c => byId(c)).filter(Boolean).map(C => C.ring)]; };
 function render() {
   S = computeAll();
@@ -1374,10 +1389,11 @@ function render() {
     };
     // fill has a hole for every paddock drawn inside this one; the outline is drawn separately
     const fill = L.polygon(fillRings(P), { stroke: false, fillColor: P.color, fillOpacity: state.fill ? (sel ? 0.16 : 0.1) : 0 }).addTo(polyLayer).on('click', onClick);
+    const under = L.Browser.safari ? L.polygon(P.ring, halo(sel ? 3 : 2)).addTo(polyLayer) : null;
     const line = L.polygon(P.ring, {
       color: P.color, weight: sel ? 3 : 2, opacity: 1, dashArray: S.warn.has(P.id) ? '10 7' : null, fill: false, className: 'pdk'
     }).addTo(polyLayer).on('click', onClick);
-    polyById.set(P.id, { fill, line });
+    polyById.set(P.id, { fill, line, under });
   }
   renderBuffer();
   // shared fences: alternating dashes in the two paddocks' colours
@@ -1505,7 +1521,12 @@ function renderHandles() {
       return nd.members;
     }, false);
     mk.on('click', () => { state.selNode = k; if (!nd.members.some(m => m.pid === state.selected)) state.selected = nd.members[0].pid; render(); });
-    mk.on('contextmenu', e => { L.DomEvent.preventDefault(e.originalEvent); state.selNode = k; deleteNode(); });
+    mk.on('contextmenu', e => {
+      L.DomEvent.preventDefault(e.originalEvent);
+      // after a long-press, lifting the finger would click whatever is now there (a new midpoint dot adds the corner back)
+      mk.getElement().addEventListener('touchend', ev => { if (ev.cancelable) ev.preventDefault(); }, { once: true, passive: false });
+      state.selNode = k; deleteNode();
+    });
   }
 }
 
@@ -1517,7 +1538,7 @@ function attachDrag(mk, getMembers, undoInside) {
     for (const v of moved) { v.lat = p.lat; v.lng = p.lng; delete v.auto; }
     const refill = new Set();
     for (const pid of affected) {
-      const pl = polyById.get(pid); if (pl) pl.line.setLatLngs(byId(pid).ring);
+      const pl = polyById.get(pid); if (pl) { pl.line.setLatLngs(byId(pid).ring); if (pl.under) pl.under.setLatLngs(byId(pid).ring); }
       refill.add(pid); const par = S.per.get(pid) && S.per.get(pid).parent; if (par) refill.add(par);
     }
     for (const pid of refill) { const pl = polyById.get(pid); if (pl) pl.fill.setLatLngs(fillRings(byId(pid))); }
@@ -1698,6 +1719,7 @@ function setMode(m) {
   showSnap(null);
   const c = map.getContainer();
   c.classList.toggle('mode-draw', PICK_MODES.has(m));
+  $('.mapwrap').classList.toggle('busy', PICK_MODES.has(m));
   if (PICK_MODES.has(m)) map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
   $('#bDraw').setAttribute('aria-pressed', m === 'draw');
   $('#bEdit').setAttribute('aria-pressed', m === 'edit');
@@ -1809,8 +1831,9 @@ function redo() {
 }
 function restoreSnapshot(s) {
   undoDirty = true;
-  const d = JSON.parse(s);
-  if (Array.isArray(d)) state.paddocks = d;
+  let d;
+  try { d = JSON.parse(s); } catch { toast('That step was damaged in browser storage and could not be restored'); updateTools(); return; }
+  if (Array.isArray(d)) state.paddocks = sanitizePaddocks(d);
   else {
     state.paddocks = sanitizePaddocks(d.paddocks);
     applySettings(d.settings || {});
@@ -1843,11 +1866,11 @@ function renderSide() {
   // overlapping paddocks are counted in both, so the area total is not to be relied on until they are fixed
   const bad = [...S.warn.keys()].map(byId).filter(Boolean);
   $('#totWarn').hidden = !bad.length;
-  $('#totWarn').textContent = bad.length ? `Totals are not reliable: ${bad.map(P => P.name).join(', ')} ${bad.length === 1 ? 'has a problem' : 'have problems'} (see ${bad.length === 1 ? 'its card' : 'their cards'}). Overlapping ground is counted twice.` : '';
+  $('#totWarn').textContent = bad.length ? `Totals are not reliable: ${bad.map(P => P.name).join(', ')} ${bad.length === 1 ? 'has a problem' : 'have problems'} (see ${bad.length === 1 ? 'its card' : 'their cards'}).${bad.some(P => S.warn.get(P.id).some(m => /^(overlaps|same boundary)/.test(m))) ? ' Overlapping ground is counted twice.' : ''}` : '';
   $('#bShowAll').hidden = !state.paddocks.some(P => isHidden(P.id));
   const list = $('#list');
   if (!state.paddocks.length) {
-    list.innerHTML = '<p class="empty">No paddocks yet. Press <b>Draw paddock</b>, then click each corner on the map.</p><button class="btn" id="bExamples" type="button">Show example paddocks</button>';
+    list.innerHTML = '<p class="empty">No paddocks yet. Press <b>Draw</b>, then click each corner on the map.</p><button class="btn" id="bExamples" type="button">Show example paddocks</button>';
     fitSidebar();
     $('#bExamples').onclick = () => {
       pushUndo(); showExamples(); render(); save();
@@ -1986,7 +2009,7 @@ list.addEventListener('input', e => {
     if (pendingMeta) commitUndo(pendingMeta.snap);
     pendingMeta = { id: P.id, act, snap: snapshot() };
   }
-  if (act === 'name') { P.name = e.target.value.replace(/[\t\r\n]+/g, ' ').slice(0, 80) || 'Unnamed'; nameShared(); renderLabels(); save(); }
+  if (act === 'name') { P.name = e.target.value.replace(/[\x00-\x1f\x7f]+/g, ' ').slice(0, 80) || 'Unnamed'; nameShared(); renderLabels(); save(); }
   if (act === 'color') {
     P.color = e.target.value;
     const pl = polyById.get(P.id); if (pl) { pl.line.setStyle({ color: P.color }); pl.fill.setStyle({ fillColor: P.color }); }
@@ -1995,10 +2018,17 @@ list.addEventListener('input', e => {
   }
 });
 list.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.act === 'name') e.target.blur(); });
+// leaving a name field by pressing a button: the cards are redrawn only once that click has been handled, otherwise the
+// button is replaced between the press and the release, and the click is lost
+let mouseIsDown = false;
+document.addEventListener('mousedown', () => { mouseIsDown = true; }, true);
+document.addEventListener('mouseup', () => { mouseIsDown = false; }, true);
 list.addEventListener('change', e => {
   if (e.target.dataset.act !== 'name' && e.target.dataset.act !== 'color') return;
   if (pendingMeta) { if (pendingMeta.snap !== snapshot()) commitUndo(pendingMeta.snap); pendingMeta = null; }
-  render(); updateTools(); save();
+  updateTools(); save();
+  if (mouseIsDown) document.addEventListener('mouseup', () => setTimeout(render, 0), { once: true });
+  else render();
 });
 list.addEventListener('mouseover', e => {
   const tr = e.target.closest('tr[data-seg],tr[data-cor]');
@@ -2016,7 +2046,7 @@ list.addEventListener('mouseleave', () => hiLayer.clearLayers());
 
 /* ================= export / import ================= */
 /** A text cell a spreadsheet will take as text: never as a formula (=, +, @, or - not followed by a number), never split. */
-const cellText = v => { let s = String(v).replace(/[\t\r\n]+/g, ' ');
+const cellText = v => { let s = String(v).replace(/[\x00-\x1f\x7f]+/g, ' ');
   if (/^[=+@]/.test(s) || (/^-/.test(s) && !/^-?\d+(\.\d+)?$/.test(s))) s = "'" + s;
   return s; };
 const csvq = v => { const s = cellText(v); return /[",]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -2166,7 +2196,7 @@ function kml() {
   const pms = state.paddocks.map(P => {
     const st = S.per.get(P.id);
     // outer boundaries anticlockwise, as the KML specification asks
-    const kc = (R, ccw) => orientRing(R, ccw).map(([x, y]) => `${x.toFixed(8)},${y.toFixed(8)},0`).join(' ');
+    const kc = (R, ccw) => orientRing(R, ccw).map(([x, y]) => `${lng180(x).toFixed(8)},${y.toFixed(8)},0`).join(' ');
     const kpoly = pl => `<Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${kc(pl[0], true)}</coordinates></LinearRing></outerBoundaryIs>` +
       pl.slice(1).map(H => `<innerBoundaryIs><LinearRing><coordinates>${kc(H, false)}</coordinates></LinearRing></innerBoundaryIs>`).join('') + '</Polygon>';
     const polys = netPolygons(P), geom = polys.length === 1 ? kpoly(polys[0]) : `<MultiGeometry>${polys.map(kpoly).join('')}</MultiGeometry>`;
@@ -2190,12 +2220,13 @@ function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a'); a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);   // Safari on iPhone reads the file only after its own download prompt is answered
 }
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); toast('Copied. Paste into a spreadsheet.'); }
   catch {
-    const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+    const ta = document.createElement('textarea'); ta.value = t; ta.readOnly = true; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
     let ok = false;
     try { ok = document.execCommand('copy'); } catch { ok = false; }
     toast(ok ? 'Copied. Paste into a spreadsheet.' : 'Copy was blocked by the browser');
@@ -2249,7 +2280,7 @@ function importGeo(obj) {
     const g = f.geometry, pr = f.properties && typeof f.properties === 'object' ? f.properties : {};
     if (!g || typeof g !== 'object') continue;
     if (g.type !== 'Polygon' && g.type !== 'MultiPolygon') continue;   // fence lines and points are not paddocks
-    const nm = pr.name != null && (typeof pr.name === 'string' || typeof pr.name === 'number') ? String(pr.name).replace(/[\t\r\n]+/g, ' ').slice(0, 80) : '';
+    const nm = pr.name != null && (typeof pr.name === 'string' || typeof pr.name === 'number') ? String(pr.name).replace(/[\x00-\x1f\x7f]+/g, ' ').slice(0, 80) : '';
     const own = Array.isArray(pr.outline) ? toRing(pr.outline) : null;
     if (own) { outers.push({ ring: own, pr, name: nm }); continue; }
     const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
@@ -2345,6 +2376,9 @@ document.querySelectorAll('[data-len]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-len]').forEach(x => x.setAttribute('aria-pressed', x === b));
   render(); updateSnapOut(); updateBufferOut(); updateBanner(); updateMeasureBanner();
   if (state.measure) renderMeasure();
+  if (state.draft) renderDraft();
+  if (isAlign(state.mode) || state.mode === 'match') renderStraight();
+  updateStraightBanner();
   if (prof && prof.e) drawProfile(); else if (prof) $('#pfSrc').textContent = `${fmtM(prof.L)} ${LU()} along the line`;
   save();
 });
@@ -2384,7 +2418,7 @@ function updateSnapOut() {
     The whole entry must be the two coordinates; minutes and seconds must be under 60. */
 function parseDmsPair(q) {
   const one = String.raw`(\d{1,3})\s*[°\s]\s*(\d{1,2})\s*['′\s]\s*(\d{1,2}(?:\.\d+)?)\s*(?:["″]|'')?\s*([NSEW])`;
-  const m = q.trim().match(new RegExp(`^${one}[\\s,;]*${one}$`, 'i'));
+  const m = q.trim().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').match(new RegExp(`^${one}[\\s,;]*${one}$`, 'i'));
   if (!m) return null;
   let lat = null, lng = null;
   for (const [d, mi, se, hh] of [m.slice(1, 5), m.slice(5, 9)]) {
@@ -2405,7 +2439,9 @@ async function fetchT(url, ms, signal) {
 let searchSeq = 0, searchAbort = null;
 $('#searchForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const q = $('#q').value.trim(); if (!q) return;
+  // phones type curly quotes for minutes and seconds, and some sources use a true minus sign
+  const q = $('#q').value.trim().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/−/g, '-'); if (!q) return;
+  if (COARSE) $('#q').blur();   // put the on-screen keyboard away so the map can be seen
   // only the latest search moves the map: an earlier one still on its way is cancelled
   const seq = ++searchSeq;
   if (searchAbort) searchAbort.abort();
@@ -2581,7 +2617,7 @@ function sanitizePaddocks(list, report) {
     let id = typeof P.id === 'string' && /^[\w-]{1,40}$/.test(P.id) ? P.id : uid();
     while (ids.has(id)) id = uid();
     ids.add(id);
-    const name = typeof P.name === 'string' || typeof P.name === 'number' ? String(P.name).replace(/[\t\r\n]+/g, ' ').slice(0, 80) : '';
+    const name = typeof P.name === 'string' || typeof P.name === 'number' ? String(P.name).replace(/[\x00-\x1f\x7f]+/g, ' ').slice(0, 80) : '';
     out.push({ id, name: name || 'Paddock ' + (out.length + 1),
       color: typeof P.color === 'string' && /^#[0-9a-f]{6}$/i.test(P.color) ? P.color : COLORS[out.length % COLORS.length],
       locked: P.locked === true, ring });
@@ -2650,11 +2686,13 @@ $('#projIn').onchange = async e => {
 
 /* ----- parallel and perpendicular: give fences the reference fence's bearing, or a right angle to it ----- */
 let straightRef = null;   // { a, b, brg, name }, shared by Parallel and Perpendicular
+const shiftDp = m => m < 0.01 ? 3 : m < 1 ? 2 : 1;   // decimals for how far a corner moved
 const wrap180 = x => ((x + 540) % 360) - 180;
 const isAlign = m => m === 'parallel' || m === 'perp';
 /** Modes where a click on the map picks something rather than selecting a paddock. */
 const PICK_MODES = new Set(['draw', 'measure', 'parallel', 'perp', 'match', 'square', 'merge']);
 
+const lockedMsg = names => `${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} locked, so that corner can’t move`;
 /** The fence (paddock edge) nearest a map point, within a few pixels. */
 function nearestFence(latlng) {
   const pt = map.latLngToContainerPoint(latlng), tol = COARSE ? 18 : 12;
@@ -2772,7 +2810,7 @@ function alignClick(latlng) {
   const mk = key(mov), members = [];
   for (const P of state.paddocks) P.ring.forEach((v, i) => { if (key(v) === mk) members.push({ P, i }); });
   const locked = [...new Set(members.filter(m => m.P.locked).map(m => m.P.name))];
-  if (locked.length) { toast(`${locked.join(', ')} is locked, so that corner can't move`); return; }
+  if (locked.length) { toast(lockedMsg(locked)); return; }
   // table bearing of this fence runs from ring[i] to ring[i+1]
   const tableBrg = q => fixedIsStart ? vincenty(fixed, q).brg : vincenty(q, fixed).brg;
   let measure, want;
@@ -2812,7 +2850,7 @@ function alignClick(latlng) {
   followRef(straightRef, mk, target); followRef(matchRef, mk, target);
   stitch(); cleanup(); render(); save();
   renderStraight(); updateStraightBanner();
-  toast(`${f.P.name} F${f.i + 1} set ${perp ? 'at right angles' : 'parallel'} to the reference: ${fmtBearing(shownBrg(tableBrg(target), declOf(f.P.id)))} ${brgRefLabel()} · corner moved ${nf(toLU(shift), shift < 1 ? 2 : 1)} ${LU()}`);
+  toast(`${f.P.name} F${f.i + 1} set ${perp ? 'at right angles' : 'parallel'} to the reference: ${fmtBearing(shownBrg(tableBrg(target), declOf(f.P.id)))} ${brgRefLabel()} · corner moved ${nf(toLU(shift), shiftDp(shift))} ${LU()}`);
 }
 $('#bParallel').onclick = () => setMode(state.mode === 'parallel' ? 'view' : 'parallel');
 $('#bPerp').onclick = () => setMode(state.mode === 'perp' ? 'view' : 'perp');
@@ -2847,7 +2885,7 @@ function matchClick(latlng) {
   const mk = key(mov), members = [];
   for (const P of state.paddocks) P.ring.forEach((v, i) => { if (key(v) === mk) members.push({ P, i }); });
   const locked = [...new Set(members.filter(m => m.P.locked).map(m => m.P.name))];
-  if (locked.length) { toast(`${locked.join(', ')} is locked, so that corner can't move`); return; }
+  if (locked.length) { toast(lockedMsg(locked)); return; }
   const target = vincentyDirect(fixed, cur.brg, matchRef.len);   // same direction, new length
   const shift = vincenty(mov, target).d;
   pushUndo();
@@ -2855,7 +2893,7 @@ function matchClick(latlng) {
   followRef(straightRef, mk, target); followRef(matchRef, mk, target);
   stitch(); cleanup(); render(); save();
   renderStraight(); updateStraightBanner();
-  toast(`${f.P.name} F${f.i + 1} set to ${nf(toLU(vincenty(fixed, target).d), 2)} ${LU()} · corner moved ${nf(toLU(shift), shift < 1 ? 2 : 1)} ${LU()}`);
+  toast(`${f.P.name} F${f.i + 1} set to ${nf(toLU(vincenty(fixed, target).d), 2)} ${LU()} · corner moved ${nf(toLU(shift), shiftDp(shift))} ${LU()}`);
 }
 $('#bMatch').onclick = () => setMode(state.mode === 'match' ? 'view' : 'match');
 
@@ -2924,7 +2962,7 @@ function renderSquare(hover) {
   $('#sbMsg').innerHTML = sq.straight
     ? `${esc(P.name)} C${i + 1} is <b>${nf(sq.now, 2)}°</b>, almost straight, so it cannot be squared.`
     : done ? `${esc(P.name)} C${i + 1} is already square.`
-    : `${esc(P.name)} C${i + 1} is <b>${nf(sq.now, 2)}°</b>. Click to make it <b>${sq.goal}°</b> (moves ${nf(toLU(sq.shift), sq.shift < 1 ? 2 : 1)} ${LU()}).`;
+    : `${esc(P.name)} C${i + 1} is <b>${nf(sq.now, 2)}°</b>. Click to make it <b>${sq.goal}°</b> (moves ${nf(toLU(sq.shift), shiftDp(sq.shift))} ${LU()}).`;
 }
 function squareClick(latlng) {
   const c = cornerAt(latlng);
@@ -2936,14 +2974,14 @@ function squareClick(latlng) {
   const mk = key(sq.C), members = [];
   for (const Q of state.paddocks) Q.ring.forEach((v, j) => { if (key(v) === mk) members.push({ P: Q, i: j }); });
   const locked = [...new Set(members.filter(m => m.P.locked).map(m => m.P.name))];
-  if (locked.length) { toast(`${locked.join(', ')} is locked, so that corner cannot move`); return; }
+  if (locked.length) { toast(lockedMsg(locked)); return; }
   pushUndo();
   for (const m of members) m.P.ring[m.i] = { lat: sq.target.lat, lng: sq.target.lng };
   followRef(straightRef, mk, sq.target); followRef(matchRef, mk, sq.target);
   stitch(); cleanup(); render(); save();
   const h = cornerAt(latlng);
   renderSquare(h && Object.assign(h, { cursor: latlng }));
-  toast(`${label} squared to ${sq.goal}° (was ${nf(sq.now, 2)}°) · corner moved ${nf(toLU(sq.shift), sq.shift < 1 ? 2 : 1)} ${LU()}`);
+  toast(`${label} squared to ${sq.goal}° (was ${nf(sq.now, 2)}°) · corner moved ${nf(toLU(sq.shift), shiftDp(sq.shift))} ${LU()}`);
 }
 $('#bSquare').onclick = () => setMode(state.mode === 'square' ? 'view' : 'square');
 
@@ -3036,8 +3074,8 @@ function mergePaddocks(id1, id2) {
     for (let i = ring.length - 1; i >= 0 && ring.length > 3; i--) {
       const k = key(ring[i]);
       if (!u.ends.has(k) || others.has(k)) continue;
-      const n = ring.length, F = localFrame(ring[i]);
-      if (segProj([0, 0], toXY(F, ring[(i - 1 + n) % n]), toXY(F, ring[(i + 1) % n])).d < STITCH_M) ring.splice(i, 1);
+      const n = ring.length;
+      if (nearOnFence(ring[i], ring[(i - 1 + n) % n], ring[(i + 1) % n]).d < STITCH_M) ring.splice(i, 1);
     }
     const s = ring.findIndex(v => key(v) === key(big.ring[0]));   // keep the larger paddock's C1 where it survives
     if (s > 0) ring = [...ring.slice(s), ...ring.slice(0, s)];
@@ -3194,14 +3232,14 @@ $('#mbProfile').onclick = () => {
 let prof = null, profToken = 0;
 const elevCache = new Map();
 
-/** Points along a path for the elevation profile: evenly spaced (about every 10 m, at most 100), plus every corner, so
-    no corner or short fence is skipped. Points lie on the fences as they run on the ground. */
+/** Points along a path for the elevation profile: evenly spaced (about every 10 m), plus every corner, so no corner or
+    short fence is skipped. 100 points in all where possible (one request). Points lie on the fences as they run on the ground. */
 const PROFILE_MAX_PTS = 300;
 function samplePath(path) {
   const cum = [0];
   for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + vincenty(path[i - 1], path[i]).d);
   const L = cum[cum.length - 1];
-  const N = Math.max(2, Math.min(100, Math.ceil(L / 10) + 1));
+  const N = Math.max(2, Math.min(Math.max(50, 100 - cum.length), Math.ceil(L / 10) + 1));
   let corners = cum.slice();
   if (corners.length > PROFILE_MAX_PTS - N) { const k = Math.ceil(corners.length / (PROFILE_MAX_PTS - N)); corners = corners.filter((_, i) => i % k === 0 || i === cum.length - 1); }
   const want = [];
@@ -3221,46 +3259,35 @@ function samplePath(path) {
   return { pts, d, L, vertexD: cum };
 }
 
-/** Elevations for points, from Open Topo Data (SRTM 30 m), else Open-Meteo (Copernicus 90 m). Both take at most 100 points
-    a request, so longer lists go in batches (Open Topo Data allows one request a second). Any missing value means that
-    source has no data there: it is never read as zero. */
+/** Elevations for points, from Open-Meteo (Copernicus GLO-90), at most 100 points a request. A missing value means there is
+    no data there: it is never read as zero. (Open Topo Data's 30 m heights can't be used: its public service refuses
+    requests from web pages.) */
+const DEM_M = 90;   // ground size of one height in the elevation model
 async function fetchElevations(pts) {
   const ck = pts.map(p => p.lat.toFixed(5) + ',' + lng180(p.lng).toFixed(5)).join('|');
   if (elevCache.has(ck)) return elevCache.get(ck);
   const ok = x => typeof x === 'number' && Number.isFinite(x);
-  const batches = [];
-  for (let i = 0; i < pts.length; i += 100) batches.push(pts.slice(i, i + 100));
-  const ll = p => [p.lat.toFixed(6), lng180(p.lng).toFixed(6)];
-  const pause = ms => new Promise(r => setTimeout(r, ms));
-  let out = null;
-  try {
-    const e = [];
-    for (let k = 0; k < batches.length; k++) {
-      if (k) await pause(1100);
-      const r = await fetchT('https://api.opentopodata.org/v1/srtm30m?interpolation=bilinear&locations=' + batches[k].map(p => ll(p).join(',')).join('|'), 15000);
-      const j = r.ok ? await r.json() : {};
-      if (!(j.status === 'OK' && Array.isArray(j.results) && j.results.length === batches[k].length && j.results.every(x => x && ok(x.elevation)))) throw new Error('incomplete');
-      e.push(...j.results.map(x => x.elevation));
-    }
-    out = { e, src: 'SRTM 30 m elevation via Open Topo Data' };
-  } catch { /* try the next source */ }
-  if (!out) {
-    try {
-      const e = [];
-      for (let k = 0; k < batches.length; k++) {
-        if (k) await pause(300);
-        const r = await fetchT('https://api.open-meteo.com/v1/elevation?latitude=' + batches[k].map(p => ll(p)[0]).join(',') +
-          '&longitude=' + batches[k].map(p => ll(p)[1]).join(','), 15000);
-        const j = r.ok ? await r.json() : {};
-        if (!(Array.isArray(j.elevation) && j.elevation.length === batches[k].length && j.elevation.every(ok))) throw new Error('incomplete');
-        e.push(...j.elevation);
-      }
-      out = { e, src: 'Copernicus 90 m elevation via Open-Meteo' };
-    } catch { /* fall through */ }
+  const e = [];
+  for (let i = 0; i < pts.length; i += 100) {
+    if (i) await new Promise(r => setTimeout(r, 300));
+    const b = pts.slice(i, i + 100);
+    const r = await fetchT('https://api.open-meteo.com/v1/elevation?latitude=' + b.map(p => p.lat.toFixed(6)).join(',') +
+      '&longitude=' + b.map(p => lng180(p.lng).toFixed(6)).join(','), 15000);
+    const j = r.ok ? await r.json() : {};
+    if (!(Array.isArray(j.elevation) && j.elevation.length === b.length && j.elevation.every(ok))) throw new Error('no elevation data');
+    e.push(...j.elevation);
   }
-  if (!out) throw new Error('no elevation source reachable');
+  const out = { e, src: 'Copernicus 90 m elevation via Open-Meteo' };
   elevCache.set(ck, out);
   return out;
+}
+/** Positions in the sample list at least DEM_M apart (always the first and last). Heights are whole metres on a 90 m grid,
+    so a grade between closer samples is mostly rounding: a 1 m step over 10 m would read as 10 % on almost flat ground. */
+function gradePoints(d) {
+  const k = [0];
+  for (let i = 1; i < d.length; i++) if (d[i] - d[k[k.length - 1]] >= DEM_M) k.push(i);
+  if (k[k.length - 1] !== d.length - 1) { if (k.length > 1) k.pop(); k.push(d.length - 1); }
+  return k;
 }
 
 /** source says what the profile is of ({ kind: 'boundary' | 'fence', pid, a, b } or { kind: 'measure' }), so it can be
@@ -3325,18 +3352,15 @@ function ticks(lo, hi, count) {
 
 function drawProfile() {
   if (!prof || !prof.e) return;
-  const box = $('#pfChart');
-  const W = box.clientWidth, H = box.clientHeight;
-  if (W < 50 || H < 40) return;
   const d = prof.d.map(toLU), e = prof.e.map(toLU), T = toLU(prof.L), U = LU();
   // stats
   let climb = 0, fall = 0, slope = 0, maxG = 0;
-  for (let i = 1; i < e.length; i++) {
-    const dh = e[i] - e[i - 1], dd = d[i] - d[i - 1];
-    if (dh > 0) climb += dh; else fall -= dh;
+  for (let i = 1; i < e.length; i++) { const dh = e[i] - e[i - 1]; if (dh > 0) climb += dh; else fall -= dh; }
+  const gp = gradePoints(prof.d);
+  for (let q = 1; q < gp.length; q++) {
+    const dh = e[gp[q]] - e[gp[q - 1]], dd = d[gp[q]] - d[gp[q - 1]];
     slope += Math.hypot(dh, dd);
-    const g = dd > 0 ? Math.abs(dh / dd) * 100 : 0;
-    if (g > maxG) maxG = g;
+    if (dd > 0) maxG = Math.max(maxG, Math.abs(dh / dd) * 100);
   }
   const emin = Math.min(...e), emax = Math.max(...e);
   $('#pfSrc').textContent = prof.src;
@@ -3347,20 +3371,26 @@ function drawProfile() {
     <div class="opt"><span class="k">Rise / fall</span><b>+${nf(climb, 1)} / ${fall >= 0.05 ? '−' : ''}${nf(fall, 1)} ${U}</b></div>
     <div class="opt"><span class="k">Steepest</span><b>${nf(maxG, 1)} %</b></div>`;
 
+  // measured after the figures above are in place: they can wrap onto a second line and leave the chart less room
+  const box = $('#pfChart'), W = box.clientWidth, H = box.clientHeight;
+  if (W < 50 || H < 40) return;
   const m = { l: 44, r: 10, t: 16, b: 20 };
   const span = Math.max(emax - emin, U === 'm' ? 4 : 13), mid = (emax + emin) / 2;
   const lo = mid - span * 0.62, hi = mid + span * 0.62;
   const X = v => m.l + (T ? v / T : 0) * (W - m.l - m.r);
   const Y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
   const km = U === 'm' && T >= 2000;
-  const xl = v => km ? nf(v / 1000, v % 1000 ? 1 : 0) + ' km' : nf(v, 0) + ' ' + U;
+  const xt = ticks(0, T, Math.max(2, Math.floor((W - m.l - m.r) / 90)));
+  // enough decimals to tell the labels apart (a 250 m step needs 0.25 km, not 0.3)
+  const xs = xt.length > 1 ? (xt[1] - xt[0]) / (km ? 1000 : 1) : 1;
+  const xd = [0, 1, 2, 3].find(n => Math.abs(xs * 10 ** n - Math.round(xs * 10 ** n)) < 1e-6) ?? 3;
+  const xl = v => v === 0 ? '0 ' + (km ? 'km' : U) : nf(km ? v / 1000 : v, xd) + (km ? ' km' : ' ' + U);
   let g = '';
   for (const v of ticks(lo, hi, 3)) {
     if (v < lo || v > hi) continue;
     g += `<line class="pf-grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`;
     g += `<text class="pf-axis" x="${m.l - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${nf(v, v % 1 ? 1 : 0)}</text>`;
   }
-  const xt = ticks(0, T, Math.max(2, Math.floor((W - m.l - m.r) / 90)));
   for (const v of xt) {
     const anchor = v === 0 ? 'start' : X(v) > W - m.r - 24 ? 'end' : 'middle';
     g += `<text class="pf-axis" x="${X(v).toFixed(1)}" y="${H - 4}" text-anchor="${anchor}">${xl(v)}</text>`;
@@ -3396,7 +3426,11 @@ function drawProfile() {
     hov.style.display = '';
     $('#pfCross').setAttribute('x1', px); $('#pfCross').setAttribute('x2', px);
     $('#pfDot').setAttribute('cx', px); $('#pfDot').setAttribute('cy', py);
-    const j = Math.min(i + 1, e.length - 1), k0 = j === i ? i - 1 : i;
+    // grade over the 90 m or so around the pointer (see gradePoints)
+    let k0 = i, j = i;
+    while (k0 > 0 && prof.d[i] - prof.d[k0] < DEM_M / 2) k0--;
+    while (j < e.length - 1 && prof.d[j] - prof.d[k0] < DEM_M) j++;
+    while (k0 > 0 && prof.d[j] - prof.d[k0] < DEM_M) k0--;
     const grade = d[j] - d[k0] > 0 ? (e[j] - e[k0]) / (d[j] - d[k0]) * 100 : 0;
     tip.hidden = false;
     tip.innerHTML = `${km ? nf(d[i] / 1000, 2) + ' km' : nf(d[i], 0) + ' ' + U} · ${nf(e[i], 1)} ${U}<br>grade ${grade >= 0 ? '+' : '−'}${nf(Math.abs(grade), 1)} %`;
@@ -3464,14 +3498,17 @@ map.on('zoomend', () => {
 });
 map.on('moveend', () => {
   save();
+  updateSnapOut(); updateBufferWeight();   // metres per pixel change with latitude
   // with no paddocks (or paddocks far apart) the indicator shows the declination at the map centre, which has moved
   if (state.magNorth && (!S || !S.count || S.spread)) updateNorth();
 });
 
 document.addEventListener('keydown', e => {
   altDown = e.altKey;
-  if (e.target.closest('input,textarea,select')) return;
-  if (e.target.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
+  if (e.key === 'Alt' && state.mode === 'edit') { e.preventDefault(); return; }   // or Alt opens the browser's menu on Windows
+  // shortcuts work unless something is being typed or chosen (a ticked checkbox or a moved slider keeps the focus)
+  if (e.target.closest('input:not([type=checkbox]):not([type=range]),textarea,select')) return;
+  if (e.target.closest('button,a,input') && (e.key === 'Enter' || e.key === ' ')) return;
   if (dragging) return;
   if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
@@ -3509,7 +3546,8 @@ document.addEventListener('keydown', e => {
       break;
   }
 });
-document.addEventListener('keyup', e => { altDown = e.altKey; });
+document.addEventListener('keyup', e => { altDown = e.altKey; if (e.key === 'Alt' && state.mode === 'edit') e.preventDefault(); });
+document.addEventListener('mousedown', e => { altDown = e.altKey; }, true);   // Alt pressed while another window had the focus
 window.addEventListener('blur', () => { altDown = false; });
 
 /* ----- misc ----- */
