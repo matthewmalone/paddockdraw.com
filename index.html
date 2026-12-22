@@ -259,6 +259,7 @@ tr[data-seg]:hover td,tr[data-cor]:hover td{background:var(--soft)}
 .hint{margin:6px 0 0;font-size:13px;color:var(--muted)}
 .notes{font-size:13px;color:var(--muted);display:grid;gap:6px}
 .notes p{margin:0}
+.notes a{color:inherit}
 .notes kbd{font:500 11.5px var(--f-mono);padding:0 4px;border:1px solid var(--line);border-radius:4px;background:var(--soft);color:var(--ink)}
 /* iPhones and iPads zoom the page in when a field with text under 16px is tapped */
 @media (pointer:coarse){.search input,.nm,.sliders select{font-size:16px}}
@@ -467,7 +468,7 @@ Please enable JavaScript to use it.</p></noscript>
       <p>Magnetic bearings and the magnetic north indicator use the World Magnetic Model (WMM 2025) for today's date. One declination is worked out for the middle of all your paddocks and used for every bearing, so parallel fences read the same. It follows your paddocks, not wherever the map is showing. If your paddocks are so far apart that the declination differs between them by more than 0.05°, each paddock uses its own, and the indicator shows the value at the map centre (as it does when there are no paddocks). WMM 2025 is valid until the end of 2029. From 2030 the page needs updating to WMM 2030, and until then magnetic bearings will slowly lose accuracy. True bearings are not affected.</p>
       <p>Undo history is kept in this browser (up to the last 40 changes), so a change can still be undone after closing and reopening the page. Clearing your browser data removes it.</p>
       <p><kbd>E</kbd> edit · drag a corner to move it (shared corners move together) · drag a small midpoint dot to add a corner · right-click, long-press or <kbd>Delete</kbd> removes a corner · hold <kbd>Alt</kbd> (<kbd>Option</kbd> on a Mac) while dragging to separate a shared corner from the selected paddock.</p>
-      <p>Elevation profiles use the Copernicus 90 m elevation model (Open-Meteo). Heights are smoothed over about 90 m and can be out by several metres, so small banks and gullies do not show. Use them for planning, not survey levels. The steepest grade is measured over at least 90 m.</p>
+      <p>Elevation profiles use 30 m heights from <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a> (Copernicus, with Geoscience Australia data in places). Very long lines, or a failed download, use the Copernicus 90 m model instead (Open-Meteo). Each profile shows its source. Heights can be out by several metres and can include trees and buildings, and small banks and gullies do not show. Use them for planning, not survey levels. The steepest grade is measured over at least 90 m. Rise / fall leaves out ups and downs of 1 m or less.</p>
       <p>Lengths and true bearings are on the WGS84 ellipsoid (Vincenty). MGA coordinates use GRS80. GDA2020 and WGS84 positions were the same at the start of 2020 and move apart by about 7 cm a year, which is less than typical imagery error.</p>
     </section>
   </aside>
@@ -3233,13 +3234,13 @@ let prof = null, profToken = 0;
 const elevCache = new Map();
 
 /** Points along a path for the elevation profile: evenly spaced (about every 10 m), plus every corner, so no corner or
-    short fence is skipped. 100 points in all where possible (one request). Points lie on the fences as they run on the ground. */
+    short fence is skipped. About 200 points in all, 300 at most. Points lie on the fences as they run on the ground. */
 const PROFILE_MAX_PTS = 300;
 function samplePath(path) {
   const cum = [0];
   for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + vincenty(path[i - 1], path[i]).d);
   const L = cum[cum.length - 1];
-  const N = Math.max(2, Math.min(Math.max(50, 100 - cum.length), Math.ceil(L / 10) + 1));
+  const N = Math.max(2, Math.min(Math.max(50, 200 - cum.length), Math.ceil(L / 10) + 1));
   let corners = cum.slice();
   if (corners.length > PROFILE_MAX_PTS - N) { const k = Math.ceil(corners.length / (PROFILE_MAX_PTS - N)); corners = corners.filter((_, i) => i % k === 0 || i === cum.length - 1); }
   const want = [];
@@ -3259,13 +3260,83 @@ function samplePath(path) {
   return { pts, d, L, vertexD: cum };
 }
 
-/** Elevations for points, from Open-Meteo (Copernicus GLO-90), at most 100 points a request. A missing value means there is
-    no data there: it is never read as zero. (Open Topo Data's 30 m heights can't be used: its public service refuses
-    requests from web pages.) */
-const DEM_M = 90;   // ground size of one height in the elevation model
-async function fetchElevations(pts) {
-  const ck = pts.map(p => p.lat.toFixed(5) + ',' + lng180(p.lng).toFixed(5)).join('|');
-  if (elevCache.has(ck)) return elevCache.get(ck);
+/** 30 m heights come from Mapterhorn's elevation tiles, which any web page may read: Copernicus 30 m worldwide, averaged from
+    finer national data where there is some (Geoscience Australia 5 m in parts of Australia). Zoom 12 is the finest level it has
+    everywhere, about 16 m a pixel in southern Australia. Each pixel is height + 32768 = red * 256 + green + blue / 256, in
+    steps of 0.5 m, and sea is 0. (Open Topo Data's 30 m heights can't be read from a web page: its public service leaves out
+    the header browsers need.) */
+const DEM_Z = 12, DEM_PX = 512, DEM_MAX_TILES = 9;
+const DEM_30 = '30 m elevation via Mapterhorn', DEM_90 = 'Copernicus 90 m elevation via Open-Meteo';
+const demTiles = new Map();   // 'x/y' -> promise of its heights, most recently used last
+let demPause = 0;             // no tiles until this time, after the service has hung or if this browser can't read them exactly
+
+/** Privacy settings in some browsers slightly alter what a page reads back from a canvas. One step of red is 256 m of height,
+    so the tiles can only be used where colours come back exactly as drawn. */
+function canvasExact(g) {
+  const c = i => [i, 255 - i, i * 7 % 256];
+  for (let i = 0; i < 256; i++) { g.fillStyle = `rgb(${c(i).join(',')})`; g.fillRect(i % 16, i >> 4, 1, 1); }
+  const p = g.getImageData(0, 0, 16, 16).data;
+  for (let i = 0; i < 256; i++) if (c(i).some((v, k) => p[i * 4 + k] !== v)) return false;
+  return true;
+}
+async function loadDemTile(k) {
+  const r = await fetchT(`https://tiles.mapterhorn.com/${DEM_Z}/${k}.webp`, 15000);
+  if (!r.ok) throw new Error('no elevation tile');
+  const url = URL.createObjectURL(await r.blob());
+  try {
+    const im = new Image();
+    await new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error('unreadable elevation tile')); im.src = url; });
+    if (im.naturalWidth !== DEM_PX || im.naturalHeight !== DEM_PX) throw new Error('unexpected elevation tile');
+    const c = document.createElement('canvas');
+    c.width = c.height = DEM_PX;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    let exact = canvasExact(g);
+    g.drawImage(im, 0, 0);
+    const p = g.getImageData(0, 0, DEM_PX, DEM_PX).data, h = new Float32Array(DEM_PX * DEM_PX);
+    for (let i = 0, q = 0; i < h.length; i++, q += 4) h[i] = p[q] * 256 + p[q + 1] + p[q + 2] / 256 - 32768;
+    // a single pixel hundreds of metres above or below both its neighbours is an altered colour, not ground
+    for (let i = 1; exact && i < h.length - 1; i++) {
+      const a = h[i] - h[i - 1], b = h[i] - h[i + 1];
+      if (i % DEM_PX && (i + 1) % DEM_PX && Math.min(Math.abs(a), Math.abs(b)) > 200 && a * b > 0) exact = false;
+    }
+    if (!exact) { demPause = Infinity; throw new Error('this browser alters canvas colours'); }
+    return h;
+  } finally { URL.revokeObjectURL(url); }
+}
+function demTile(k) {
+  let t = demTiles.get(k);
+  if (!t) { t = loadDemTile(k); t.catch(() => demTiles.delete(k)); }
+  demTiles.delete(k); demTiles.set(k, t);
+  while (demTiles.size > 2 * DEM_MAX_TILES) demTiles.delete(demTiles.keys().next().value);
+  return t;
+}
+/** Heights at points, interpolated between the four nearest pixel centres. */
+async function tileHeights(pts) {
+  const n = DEM_PX * 2 ** DEM_Z;   // pixels around the world
+  const tiles = new Map();
+  const px = (x, y) => {
+    x = (x % n + n) % n;
+    const k = Math.floor(x / DEM_PX) + '/' + Math.floor(y / DEM_PX);
+    tiles.set(k, null);
+    return { k, i: (y % DEM_PX) * DEM_PX + x % DEM_PX };
+  };
+  const at = pts.map(p => {
+    const x = (lng180(p.lng) + 180) / 360 * n - .5;
+    const y = (.5 - Math.atanh(Math.sin(p.lat * Math.PI / 180)) / (2 * Math.PI)) * n - .5;
+    const x0 = Math.floor(x), y0 = Math.floor(y);
+    if (!(y0 >= 0 && y0 < n - 1)) throw new Error('outside the elevation tiles');
+    return { u: x - x0, v: y - y0, c: [px(x0, y0), px(x0 + 1, y0), px(x0, y0 + 1), px(x0 + 1, y0 + 1)] };
+  });
+  if (tiles.size > DEM_MAX_TILES) throw new Error('too long for 30 m tiles');
+  await Promise.all([...tiles.keys()].map(async k => tiles.set(k, await demTile(k))));
+  return at.map(({ u, v, c }) => {
+    const [a, b, d, e] = c.map(q => tiles.get(q.k)[q.i]);
+    return (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + e * u) * v;
+  });
+}
+/** Heights at points from Open-Meteo (Copernicus GLO-90, whole metres), at most 100 points a request. A missing value means
+    there is no data there: it is never read as zero. */
+async function meteoHeights(pts) {
   const ok = x => typeof x === 'number' && Number.isFinite(x);
   const e = [];
   for (let i = 0; i < pts.length; i += 100) {
@@ -3277,17 +3348,53 @@ async function fetchElevations(pts) {
     if (!(Array.isArray(j.elevation) && j.elevation.length === b.length && j.elevation.every(ok))) throw new Error('no elevation data');
     e.push(...j.elevation);
   }
-  const out = { e, src: 'Copernicus 90 m elevation via Open-Meteo' };
+  return e;
+}
+/** Elevations along a profile: 30 m heights, or 90 m if those can't be had. */
+async function fetchElevations(pts) {
+  const ck = pts.map(p => p.lat.toFixed(5) + ',' + lng180(p.lng).toFixed(5)).join('|');
+  const had = elevCache.get(ck);
+  if (had && had.src === DEM_30) return had;
+  let out = null;
+  if (Date.now() >= demPause) {
+    let t;
+    const late = new Promise((_, no) => { t = setTimeout(() => { demPause = Math.max(demPause, Date.now() + 300000); no(new Error('timed out')); }, 15000); });
+    try { out = { e: await Promise.race([tileHeights(pts), late]), src: DEM_30 }; } catch {} finally { clearTimeout(t); }
+  }
+  if (!out) out = had || { e: await meteoHeights(pts), src: DEM_90 };
   elevCache.set(ck, out);
   return out;
 }
-/** Positions in the sample list at least DEM_M apart (always the first and last). Heights are whole metres on a 90 m grid,
-    so a grade between closer samples is mostly rounding: a 1 m step over 10 m would read as 10 % on almost flat ground. */
+/** Positions in the sample list at least GRADE_M apart (always the first and last). Either source's heights can be out by a
+    metre or two from one to the next, so a grade over a shorter distance is mostly error: 1 m over 10 m would read as 10 % on
+    almost flat ground. */
+const GRADE_M = 90;
 function gradePoints(d) {
   const k = [0];
-  for (let i = 1; i < d.length; i++) if (d[i] - d[k[k.length - 1]] >= DEM_M) k.push(i);
+  for (let i = 1; i < d.length; i++) if (d[i] - d[k[k.length - 1]] >= GRADE_M) k.push(i);
   if (k[k.length - 1] !== d.length - 1) { if (k.length > 1) k.pop(); k.push(d.length - 1); }
   return k;
+}
+/** Total rise and fall in metres. Ups and downs of 1 m or less are left out: they are mostly error in the heights, and over a
+    long fence they add up. Rise less fall is always the end height less the start height. */
+function riseFall(e) {
+  const t = [e[0]];   // turning points
+  for (const v of e) {
+    const n = t.length;
+    if (n > 1 && (t[n - 1] - t[n - 2]) * (v - t[n - 1]) > 0) t[n - 1] = v;
+    else if (v !== t[n - 1]) t.push(v);
+  }
+  while (t.length > 2) {
+    let i = 0;
+    for (let k = 1; k < t.length - 1; k++) if (Math.abs(t[k + 1] - t[k]) < Math.abs(t[i + 1] - t[i])) i = k;
+    if (Math.abs(t[i + 1] - t[i]) > 1) break;
+    if (i === 0) t.splice(1, 1);
+    else if (i === t.length - 2) t.splice(i, 1);
+    else t.splice(i, 2);
+  }
+  let rise = 0, fall = 0;
+  for (let k = 1; k < t.length; k++) { const dh = t[k] - t[k - 1]; if (dh > 0) rise += dh; else fall -= dh; }
+  return { rise, fall };
 }
 
 /** source says what the profile is of ({ kind: 'boundary' | 'fence', pid, a, b } or { kind: 'measure' }), so it can be
@@ -3354,8 +3461,8 @@ function drawProfile() {
   if (!prof || !prof.e) return;
   const d = prof.d.map(toLU), e = prof.e.map(toLU), T = toLU(prof.L), U = LU();
   // stats
-  let climb = 0, fall = 0, slope = 0, maxG = 0;
-  for (let i = 1; i < e.length; i++) { const dh = e[i] - e[i - 1]; if (dh > 0) climb += dh; else fall -= dh; }
+  const rf = riseFall(prof.e), climb = toLU(rf.rise), fall = toLU(rf.fall);
+  let slope = 0, maxG = 0;
   const gp = gradePoints(prof.d);
   for (let q = 1; q < gp.length; q++) {
     const dh = e[gp[q]] - e[gp[q - 1]], dd = d[gp[q]] - d[gp[q - 1]];
@@ -3428,9 +3535,9 @@ function drawProfile() {
     $('#pfDot').setAttribute('cx', px); $('#pfDot').setAttribute('cy', py);
     // grade over the 90 m or so around the pointer (see gradePoints)
     let k0 = i, j = i;
-    while (k0 > 0 && prof.d[i] - prof.d[k0] < DEM_M / 2) k0--;
-    while (j < e.length - 1 && prof.d[j] - prof.d[k0] < DEM_M) j++;
-    while (k0 > 0 && prof.d[j] - prof.d[k0] < DEM_M) k0--;
+    while (k0 > 0 && prof.d[i] - prof.d[k0] < GRADE_M / 2) k0--;
+    while (j < e.length - 1 && prof.d[j] - prof.d[k0] < GRADE_M) j++;
+    while (k0 > 0 && prof.d[j] - prof.d[k0] < GRADE_M) k0--;
     const grade = d[j] - d[k0] > 0 ? (e[j] - e[k0]) / (d[j] - d[k0]) * 100 : 0;
     tip.hidden = false;
     tip.innerHTML = `${km ? nf(d[i] / 1000, 2) + ' km' : nf(d[i], 0) + ' ' + U} · ${nf(e[i], 1)} ${U}<br>grade ${grade >= 0 ? '+' : '−'}${nf(Math.abs(grade), 1)} %`;
